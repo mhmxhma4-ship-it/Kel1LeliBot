@@ -94,6 +94,8 @@ async function fetchTimeframe(
   url.searchParams.set("symbol", "XAU/USD");
   url.searchParams.set("interval", INTERVALS[timeframe]);
   url.searchParams.set("outputsize", "500");
+  // Use UTC explicitly so M5 candle timestamps match the MT5 trade API clock.
+  url.searchParams.set("timezone", "UTC");
   url.searchParams.set("apikey", apiKey);
 
   // Cache each timeframe for 90 seconds so repeated dashboard polling
@@ -470,8 +472,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const latestCandleAt =
-      m5Candles[m5Candles.length - 1].datetime;
+    const rawLatestCandleAt = m5Candles[m5Candles.length - 1].datetime;
+    // Normalize provider timestamps without an offset to explicit UTC ISO.
+    const latestCandleAt = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(rawLatestCandleAt)
+      ? new Date(rawLatestCandleAt).toISOString()
+      : new Date(rawLatestCandleAt.replace(" ", "T") + "Z").toISOString();
 
     const responseData = {
       symbol: "XAU/USD",
