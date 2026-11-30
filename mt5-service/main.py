@@ -195,18 +195,18 @@ def signal(authorization: str | None = Header(default=None)):
             detail="Ky version lejon vetem paper mode",
         )
 
-    connect_mt5()
+    with MT5_LOCK:
+        connect_mt5()
+        try:
+            if not mt5.symbol_select(MT5_SYMBOL, True):
+                raise HTTPException(
+                    status_code=503,
+                    detail=f"Simboli {MT5_SYMBOL} nuk u gjet ne MT5",
+                )
 
-    try:
-        if not mt5.symbol_select(MT5_SYMBOL, True):
-            raise HTTPException(
-                status_code=503,
-                detail=f"Simboli {MT5_SYMBOL} nuk u gjet ne MT5",
-            )
-
-        return analyze()
-    finally:
-        mt5.shutdown()
+            return analyze()
+        finally:
+            mt5.shutdown()
 
 
 def mt5_account_payload(account):
@@ -278,6 +278,8 @@ def mt5_close_position(ticket: int, authorization: str | None = Header(default=N
                 raise HTTPException(status_code=404, detail=f"Pozicioni #{ticket} nuk ekziston me")
 
             position = matches[0]
+            if int(position.magic) != 0:
+                raise HTTPException(status_code=403, detail="Auto Close lejon vetem pozicionet manuale (magic=0)")
             symbol_info = mt5.symbol_info(position.symbol)
             tick = mt5.symbol_info_tick(position.symbol)
             if symbol_info is None or tick is None:
