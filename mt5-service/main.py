@@ -4,11 +4,13 @@ from datetime import datetime, timezone
 
 import MetaTrader5 as mt5
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException\nimport threading
+from fastapi import FastAPI, Header, HTTPException
+import threading
 
 load_dotenv()
 
-app = FastAPI(title="KeliLeliBot MT5 Service")\nMT5_LOCK = threading.RLock()
+app = FastAPI(title="KeliLeliBot MT5 Service")
+MT5_LOCK = threading.RLock()
 
 API_TOKEN = os.getenv("API_TOKEN", "")
 MT5_SYMBOL = os.getenv("MT5_SYMBOL", "XAUUSD")
