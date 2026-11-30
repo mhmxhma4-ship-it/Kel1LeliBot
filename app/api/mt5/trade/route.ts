@@ -7,6 +7,12 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const SYMBOL = "XAUUSD";
+
+function resolveGoldSymbol(rows: any[]): any | null {
+  const valid = rows.filter((item) => typeof item?.name === "string" && item.name.trim());
+  return valid.find((item) => item.name.trim().toUpperCase() === SYMBOL) ??
+    valid.find((item) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(item.name.trim())) ?? null;
+}
 const BOT_COMMENT = "KELILELIBOT";
 const BOT_MAGIC = 7312026;
 
@@ -91,8 +97,8 @@ export async function POST(request: NextRequest) {
     }
 
     const existingBotPosition = snapshot.positions.find((position: any) =>
-      position.symbol.toUpperCase() === SYMBOL &&
-      position.comment.toUpperCase().startsWith(BOT_COMMENT)
+      /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(String(position.symbol || "").trim()) &&
+      String(position.comment || "").toUpperCase().startsWith(BOT_COMMENT)
     );
     if (existingBotPosition) {
       return NextResponse.json({
@@ -102,17 +108,29 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const selected = await metaRpc("/SymbolSelect", { symbol: SYMBOL, select: true }, terminalId);
-    if (selected?.success === false) {
-      return fail("MetaRPC nuk arriti te aktivizoje XAUUSD ne Market Watch.", 409);
-    }
     const symbolResponse = await metaRpc("/SymbolParamsMany", { symbolName: SYMBOL }, terminalId);
-    const symbolInfo = Array.isArray(symbolResponse?.symbolInfos)
-      ? symbolResponse.symbolInfos.find((item: any) => item.name === SYMBOL)
-      : null;
+    const symbolRows = Array.isArray(symbolResponse?.symbolInfos)
+      ? symbolResponse.symbolInfos
+      : Array.isArray(symbolResponse) ? symbolResponse : [];
+    const symbolInfo = resolveGoldSymbol(symbolRows);
 
     if (!symbolInfo || symbolInfo.exist === false) {
-      return fail("Simboli XAUUSD nuk u gjet ne serverin e lidhur MT5. Kontrollo emrin e simbolit te brokeri. Nuk u hap asnje pozicion.", 409);
+      const availableGold = symbolRows
+        .map((item: any) => String(item?.name ?? ""))
+        .filter((name: string) => /XAU|GOLD/i.test(name))
+        .slice(0, 12);
+      return fail(
+        availableGold.length
+          ? `Brokeri nuk ktheu XAUUSD standard, por gjeti: ${availableGold.join(", ")}. Duhet verifikuar simboli i sakte i arit para tregtimit.`
+          : "MetaRPC nuk gjeti XAUUSD ne specifikimet e simbolit. Kontrollo emrin e instrumentit ne Market Watch te brokerit; asnje urdher nuk u dergua.",
+        409
+      );
+    }
+
+    const brokerSymbol = String(symbolInfo.name).trim();
+    const selected = await metaRpc("/SymbolSelect", { symbol: brokerSymbol, select: true }, terminalId);
+    if (selected?.success === false) {
+      return fail(`MetaRPC nuk arriti te aktivizoje ${brokerSymbol} ne Market Watch.`, 409);
     }
 
     const minVolume = Number(symbolInfo.volumeMin ?? 0.01);
@@ -129,7 +147,10 @@ export async function POST(request: NextRequest) {
     const digits = Number(symbolInfo.digits);
     const stopsLevel = Number(symbolInfo.tradeStopsLevel ?? 0);
     if (![bid, ask, point, digits].every(Number.isFinite) || bid <= 0 || ask <= 0 || point <= 0) {
-      return fail("MetaRPC nuk ktheu kuotim ose specifikime valide per XAUUSD.", 503);
+      return fail(
+        `MetaRPC ktheu te dhena jo valide per ${brokerSymbol}: Bid=${bid}, Ask=${ask}, Point=${point}, Digits=${digits}, VolumeMin=${minVolume}, VolumeStep=${volumeStep}. Kontrollo nese tregu eshte i hapur dhe simboli eshte i sinkronizuar ne MT5.`,
+        503
+      );
     }
 
     // Recalculate SL/TP from the live MT5 quote because the M5 signal close can be behind the current price.
@@ -157,7 +178,7 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await metaRpc("/OrderSend", {
-      symbol: SYMBOL,
+      symbol: brokerSymbol,
       operation: signal === "BUY" ? "Tmt5OrderTypeBuy" : "Tmt5OrderTypeSell",
       volume,
       slippage: 20,
