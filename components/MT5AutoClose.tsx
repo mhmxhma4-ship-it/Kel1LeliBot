@@ -323,15 +323,15 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         </div>
       </div>
 
-      <div style={{ marginTop: 16, padding: 13, borderRadius: 12, border: "1px solid rgba(255,65,105,.2)", background: "rgba(0,0,0,.18)" }}>
-        <div style={{ color: "#ff9aaa", fontSize: 11, fontWeight: 900, letterSpacing: 1 }}>CONNECT YOUR OWN MT5 ACCOUNT</div>
-        <div style={{ color: "#a99aa1", fontSize: 10, lineHeight: 1.5, marginTop: 5 }}>
+      <div style={{ marginTop: 16, padding: 13, borderRadius: 12, border: "2px solid rgba(75,190,255,.62)", background: "linear-gradient(145deg, rgba(16,54,82,.48), rgba(0,0,0,.34))", boxShadow: "0 0 0 3px rgba(75,190,255,.08), 0 12px 30px rgba(0,0,0,.22)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 999, background: "rgba(75,190,255,.18)", border: "1px solid rgba(75,190,255,.45)", color: "#8edcff", fontSize: 10, fontWeight: 900, letterSpacing: 1 }}>MT5 LOGIN</span><span style={{ color: "#fff", fontSize: 15, fontWeight: 950, letterSpacing: .5 }}>CONNECT YOUR OWN MT5 ACCOUNT</span></div>
+        <div style={{ color: "#d1e4ef", fontSize: 12, lineHeight: 1.6, marginTop: 9 }}>
           Llogaria lidhet vetem me kodin tend te aksesit. Per momentin pranohen vetem llogari DEMO.
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9, marginTop: 11 }}>
           <label style={{ color: "#d8cbd0", fontSize: 10, fontWeight: 800 }}>
             MT5 LOGIN ID
-            <input inputMode="numeric" autoComplete="off" value={mt5Login} onChange={(e) => setMt5Login(e.target.value)} placeholder="Account number" style={{ ...field, marginTop: 6 }} disabled={connectionBusy} />
+            <input inputMode="numeric" autoComplete="off" value={mt5Login} onChange={(e) => setMt5Login(e.target.value)} placeholder="Account number" style={{ ...field, marginTop: 7, padding: "14px 13px", fontSize: 15, border: "1px solid rgba(100,190,235,.42)", background: "rgba(3,12,22,.95)" }} disabled={connectionBusy} />
           </label>
           <label style={{ color: "#d8cbd0", fontSize: 10, fontWeight: 800 }}>
             MT5 TRADING PASSWORD
@@ -342,13 +342,13 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
             <input autoComplete="off" value={mt5Server} onChange={(e) => setMt5Server(e.target.value)} placeholder="e.g. MetaQuotes-Demo" style={{ ...field, marginTop: 6 }} disabled={connectionBusy} />
           </label>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 11 }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
           <button type="button" onClick={() => void connectAccount()} disabled={connectionBusy || !mt5Login.trim() || !mt5Password || !mt5Server.trim()} style={action}>
             {connectionBusy ? "CONNECTING..." : connected ? "CONNECT / CHANGE MT5" : "CONNECT MT5"}
           </button>
-          {connected && <button type="button" onClick={() => void disconnectAccount()} disabled={connectionBusy || busy} style={{ ...action, color: "#ff9aaa" }}>DISCONNECT MT5</button>}
+          {connected && <button type="button" onClick={() => void disconnectAccount()} disabled={connectionBusy || busy} style={{ ...action, minHeight: 48, padding: "14px 18px", color: "#ffb2bf", borderColor: "rgba(255,130,155,.45)" }}>DISCONNECT MT5</button>}
         </div>
-        <div style={{ color: "#8f8288", fontSize: 10, marginTop: 8 }}>Password-i dergohet vetem te MetaRPC per lidhje dhe nuk ruhet ne databazen e KeliLeliBot.</div>
+        <div style={{ color: "#b8cbd7", fontSize: 11, marginTop: 11, lineHeight: 1.5 }}>Fut Login ID, Trading Password dhe Broker Server, pastaj shtyp CONNECT MT5 ACCOUNT. Pranohen vetem llogari DEMO. Password-i nuk ruhet ne databazen e KeliLeliBot.</div>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 9, marginTop: 16 }}>
