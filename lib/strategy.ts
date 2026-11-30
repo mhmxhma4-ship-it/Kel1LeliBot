@@ -345,14 +345,14 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
     const range = candle.high - candle.low;
     if (range <= 0) return "WAIT";
 
-    if (Math.abs(candle.close - ema21) > atr * 2) {
+    if (Math.abs(candle.close - ema21) > atr * 2.5) {
       return "WAIT";
     }
 
     if (
       atr / candle.close < 0.00002 ||
-      range < averageRange * 0.25 ||
-      range > atr * 3
+      range < averageRange * 0.15 ||
+      range > atr * 4
     ) {
       return "WAIT";
     }
@@ -415,11 +415,11 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
     if (bullishTrend) buyScore += 20;
     if (bearishTrend) sellScore += 20;
 
-    if (rsi >= 50 && rsi <= 70 && rsi >= previousRsi) {
+    if (rsi >= 48 && rsi <= 72 && rsi >= previousRsi) {
       buyScore += 15;
     }
 
-    if (rsi >= 30 && rsi <= 50 && rsi <= previousRsi) {
+    if (rsi >= 28 && rsi <= 52 && rsi <= previousRsi) {
       sellScore += 15;
     }
 
@@ -437,7 +437,7 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
     if (bullishMomentum) buyScore += 15;
     if (bearishMomentum) sellScore += 15;
 
-    const minimumScore = 60;
+    const minimumScore = 50;
 
     if (
       buyScore >= minimumScore &&
@@ -513,8 +513,8 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
       rsi !== null &&
       previousRsi !== null &&
       (signal === "BUY"
-        ? rsi >= 50 && rsi <= 70 && rsi >= previousRsi
-        : rsi >= 30 && rsi <= 50 && rsi <= previousRsi)
+        ? rsi >= 48 && rsi <= 72 && rsi >= previousRsi
+        : rsi >= 28 && rsi <= 52 && rsi <= previousRsi)
     ) {
       score += 15;
     }
