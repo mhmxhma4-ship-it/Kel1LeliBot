@@ -2047,7 +2047,7 @@ export default function Home() {
           <a href="#mt5-autoclose">MT5 AUTO CLOSE</a>
         </nav>
 
-        <MT5AutoClose />
+        <MT5AutoClose signal={signal} />
 
         {menuOpen && (
           <section
