@@ -50,12 +50,12 @@ export async function connectMetaRpcAccount(input: {
       user: input.login,
       password: input.password,
       mtClusterName: input.server,
-      timeoutSeconds: 60,
+      timeoutSeconds: 45,
       name: input.name,
       expiration: 0,
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(75000),
+    signal: AbortSignal.timeout(55000),
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.error || !payload?.data?.terminalInstanceGuid) {
