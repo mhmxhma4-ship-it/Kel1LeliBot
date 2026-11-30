@@ -22,7 +22,7 @@ async function claimTrade(signal: string, latestCandleAt: string): Promise<boole
   }
 
   const response = await fetch(
-    `${supabaseUrl.replace(/\\/$/, "")}/rest/v1/rpc/madarabot_claim_new_signal`,
+    `${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/madarabot_claim_new_signal`,
     {
       method: "POST",
       headers: {
