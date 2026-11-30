@@ -241,6 +241,7 @@ def mt5_positions(authorization: str | None = Header(default=None)):
                 swap = float(position.swap)
                 positions.append({
                     "ticket": int(position.ticket),
+                    "magic": int(position.magic),
                     "symbol": str(position.symbol),
                     "side": side,
                     "volume": float(position.volume),
