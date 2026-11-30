@@ -4,11 +4,11 @@ from datetime import datetime, timezone
 
 import MetaTrader5 as mt5
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException\nimport threading
 
 load_dotenv()
 
-app = FastAPI(title="KeliLeliBot MT5 Service")
+app = FastAPI(title="KeliLeliBot MT5 Service")\nMT5_LOCK = threading.RLock()
 
 API_TOKEN = os.getenv("API_TOKEN", "")
 MT5_SYMBOL = os.getenv("MT5_SYMBOL", "XAUUSD")
@@ -205,3 +205,107 @@ def signal(authorization: str | None = Header(default=None)):
         return analyze()
     finally:
         mt5.shutdown()
+
+
+def mt5_account_payload(account):
+    return {
+        "login": int(account.login),
+        "server": str(account.server),
+        "name": str(account.name),
+        "currency": str(account.currency),
+        "balance": float(account.balance),
+        "equity": float(account.equity),
+        "margin_free": float(account.margin_free),
+        "trade_allowed": bool(account.trade_allowed),
+    }
+
+
+@app.get("/positions")
+def mt5_positions(authorization: str | None = Header(default=None)):
+    authorize(authorization)
+    with MT5_LOCK:
+        account = connect_mt5()
+        try:
+            raw_positions = mt5.positions_get()
+            if raw_positions is None:
+                raise HTTPException(status_code=503, detail=f"MT5 positions_get deshtoi: {mt5.last_error()}")
+            positions = []
+            for position in raw_positions:
+                side = "BUY" if position.type == mt5.POSITION_TYPE_BUY else "SELL"
+                profit = float(position.profit)
+                swap = float(position.swap)
+                positions.append({
+                    "ticket": int(position.ticket),
+                    "symbol": str(position.symbol),
+                    "side": side,
+                    "volume": float(position.volume),
+                    "price_open": float(position.price_open),
+                    "price_current": float(position.price_current),
+                    "profit": profit,
+                    "swap": swap,
+                    "total_profit": profit + swap,
+                    "time": datetime.fromtimestamp(int(position.time), tz=timezone.utc).isoformat(),
+                })
+            return {"account": mt5_account_payload(account), "positions": positions}
+        finally:
+            mt5.shutdown()
+
+
+@app.post("/close/{ticket}")
+def mt5_close_position(ticket: int, authorization: str | None = Header(default=None)):
+    authorize(authorization)
+    if ticket <= 0:
+        raise HTTPException(status_code=400, detail="Ticket i pavlefshem")
+
+    with MT5_LOCK:
+        account = connect_mt5()
+        try:
+            terminal = mt5.terminal_info()
+            if not account.trade_allowed or (terminal is not None and not terminal.trade_allowed):
+                raise HTTPException(status_code=403, detail="Trading nuk lejohet ne terminalin MT5")
+
+            matches = mt5.positions_get(ticket=ticket)
+            if not matches:
+                raise HTTPException(status_code=404, detail=f"Pozicioni #{ticket} nuk ekziston me")
+
+            position = matches[0]
+            symbol_info = mt5.symbol_info(position.symbol)
+            tick = mt5.symbol_info_tick(position.symbol)
+            if symbol_info is None or tick is None:
+                raise HTTPException(status_code=503, detail=f"Mungon cmimi live per {position.symbol}")
+
+            is_buy = position.type == mt5.POSITION_TYPE_BUY
+            close_type = mt5.ORDER_TYPE_SELL if is_buy else mt5.ORDER_TYPE_BUY
+            close_price = float(tick.bid if is_buy else tick.ask)
+            fill_mode = mt5.ORDER_FILLING_IOC if (int(symbol_info.filling_mode) & mt5.SYMBOL_FILLING_IOC) else mt5.ORDER_FILLING_FOK
+
+            request = {
+                "action": mt5.TRADE_ACTION_DEAL,
+                "symbol": position.symbol,
+                "position": int(position.ticket),
+                "volume": float(position.volume),
+                "type": close_type,
+                "price": close_price,
+                "deviation": 25,
+                "magic": 20261130,
+                "comment": "KeliLeliBot AutoClose",
+                "type_time": mt5.ORDER_TIME_GTC,
+                "type_filling": fill_mode,
+            }
+            result = mt5.order_send(request)
+            if result is None:
+                raise HTTPException(status_code=503, detail=f"MT5 order_send deshtoi: {mt5.last_error()}")
+            if result.retcode not in (mt5.TRADE_RETCODE_DONE, mt5.TRADE_RETCODE_DONE_PARTIAL):
+                raise HTTPException(status_code=409, detail=f"MT5 refuzoi mbylljen. Retcode={result.retcode}, comment={result.comment}")
+
+            return {
+                "success": True,
+                "ticket": int(position.ticket),
+                "symbol": str(position.symbol),
+                "retcode": int(result.retcode),
+                "comment": str(result.comment),
+                "price": float(result.price),
+                "volume": float(result.volume),
+            }
+        finally:
+            mt5.shutdown()
