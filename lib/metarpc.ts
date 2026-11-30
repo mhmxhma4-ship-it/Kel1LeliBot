@@ -34,12 +34,13 @@ export async function metaRpc(path: string, params: Record<string, string | numb
 
 export function normalizePositions(raw: any): any[] {
   const candidates = [
-    raw,
-    raw?.orders,
+    raw?.positionInfos,
     raw?.positions,
+    raw?.orders,
     raw?.openedOrders,
     raw?.items,
     raw?.data,
+    raw,
   ];
   const rows = candidates.find(Array.isArray) || [];
   return rows.map((item: any) => {
@@ -49,7 +50,7 @@ export function normalizePositions(raw: any): any[] {
     const swap = Number(item.swap ?? 0);
     return {
       ticket: Number(item.ticket ?? item.order ?? item.position ?? item.orderTicket),
-      magic: Number(item.magic ?? item.expertId ?? 0),
+      magic: Number(item.magic ?? item.magicNumber ?? item.expertId ?? 0),
       symbol: String(item.symbol ?? item.symbolName ?? ""),
       side,
       volume: Number(item.volume ?? item.lots ?? item.volumeCurrent ?? 0),
