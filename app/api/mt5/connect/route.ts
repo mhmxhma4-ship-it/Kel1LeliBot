@@ -91,7 +91,6 @@ export async function POST(request: NextRequest) {
       login,
       password,
       server,
-      name: `KeliLeliBot-${accessId.slice(0, 8)}`,
     });
     const snapshot = await getMetaRpcSnapshot(newTerminalId);
 
