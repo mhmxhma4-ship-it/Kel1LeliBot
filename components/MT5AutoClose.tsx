@@ -7,7 +7,7 @@ type MT5Account = {
   balance?: number; equity?: number; margin_free?: number;
 };
 type MT5Position = {
-  ticket: number; symbol: string; side: "BUY" | "SELL"; volume: number;
+  ticket: number; magic: number; symbol: string; side: "BUY" | "SELL"; volume: number;
   price_open: number; price_current: number; profit: number; swap: number; total_profit: number;
 };
 type MonitorResponse = {
@@ -120,7 +120,8 @@ export default function MT5AutoClose() {
   };
 
   const currency = account?.currency || "USD";
-  const totalProfit = positions.reduce((sum, p) => sum + Number(p.total_profit || 0), 0);
+  const manualPositions = positions.filter((p) => Number(p.magic) === 0);
+  const totalProfit = manualPositions.reduce((sum, p) => sum + Number(p.total_profit || 0), 0);
 
   return (
     <section id="mt5-autoclose" style={panel} aria-labelledby="mt5-title">
@@ -183,10 +184,10 @@ export default function MT5AutoClose() {
 
       <div style={{ marginTop: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-          <strong style={{ fontSize: 12 }}>OPEN POSITIONS ({positions.length})</strong>
+          <strong style={{ fontSize: 12 }}>MANUAL OPEN POSITIONS ({manualPositions.length})</strong>
           <span style={{ color: totalProfit >= 0 ? "#42e6a4" : "#ff647f", fontSize: 12, fontWeight: 800 }}>{money(totalProfit, currency)}</span>
         </div>
-        {positions.length === 0 ? (
+        {manualPositions.length === 0 ? (
           <div style={{ color: "#a99aa1", fontSize: 12, padding: "15px 4px" }}>Nuk ka pozicione te hapura ne llogarine MT5.</div>
         ) : (
           <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
@@ -195,7 +196,7 @@ export default function MT5AutoClose() {
                 {["TICKET", "SYMBOL", "SIDE", "VOLUME", "OPEN PRICE", "P/L"].map((x) => <th key={x} style={{ padding: "9px 7px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>{x}</th>)}
               </tr></thead>
               <tbody>
-                {positions.map((p) => (
+                {manualPositions.map((p) => (
                   <tr key={p.ticket}>
                     <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>#{p.ticket}</td>
                     <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.symbol}</td>
