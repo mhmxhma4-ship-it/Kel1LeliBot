@@ -371,12 +371,10 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
 
     const bullishTrend =
       candle.close > ema200 &&
-      ema21 > ema50 &&
       ema21 > ema50;
 
     const bearishTrend =
       candle.close < ema200 &&
-      ema21 < ema50 &&
       ema21 < ema50;
 
     const histogram = macd - macdSignal;
@@ -500,10 +498,8 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
       ema21 !== null &&
       (signal === "BUY"
         ? lastCandle.close > ema200 &&
-          ema21 > ema50 &&
           ema21 > ema50
         : lastCandle.close < ema200 &&
-          ema21 < ema50 &&
           ema21 < ema50)
     ) {
       score += 20;
