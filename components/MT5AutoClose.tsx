@@ -322,6 +322,34 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         </div>
       </div>
 
+      <div style={{ marginTop: 16, padding: 13, borderRadius: 12, border: "1px solid rgba(255,65,105,.2)", background: "rgba(0,0,0,.18)" }}>
+        <div style={{ color: "#ff9aaa", fontSize: 11, fontWeight: 900, letterSpacing: 1 }}>CONNECT YOUR OWN MT5 ACCOUNT</div>
+        <div style={{ color: "#a99aa1", fontSize: 10, lineHeight: 1.5, marginTop: 5 }}>
+          Llogaria lidhet vetem me kodin tend te aksesit. Per momentin pranohen vetem llogari DEMO.
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9, marginTop: 11 }}>
+          <label style={{ color: "#d8cbd0", fontSize: 10, fontWeight: 800 }}>
+            MT5 LOGIN ID
+            <input inputMode="numeric" autoComplete="off" value={mt5Login} onChange={(e) => setMt5Login(e.target.value)} placeholder="Account number" style={{ ...field, marginTop: 6 }} disabled={connectionBusy} />
+          </label>
+          <label style={{ color: "#d8cbd0", fontSize: 10, fontWeight: 800 }}>
+            MT5 TRADING PASSWORD
+            <input type="password" autoComplete="new-password" value={mt5Password} onChange={(e) => setMt5Password(e.target.value)} placeholder="Trading password" style={{ ...field, marginTop: 6 }} disabled={connectionBusy} />
+          </label>
+          <label style={{ color: "#d8cbd0", fontSize: 10, fontWeight: 800 }}>
+            BROKER SERVER
+            <input autoComplete="off" value={mt5Server} onChange={(e) => setMt5Server(e.target.value)} placeholder="e.g. MetaQuotes-Demo" style={{ ...field, marginTop: 6 }} disabled={connectionBusy} />
+          </label>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 11 }}>
+          <button type="button" onClick={() => void connectAccount()} disabled={connectionBusy || !mt5Login.trim() || !mt5Password || !mt5Server.trim()} style={action}>
+            {connectionBusy ? "CONNECTING..." : connected ? "CONNECT / CHANGE MT5" : "CONNECT MT5"}
+          </button>
+          {connected && <button type="button" onClick={() => void disconnectAccount()} disabled={connectionBusy || busy} style={{ ...action, color: "#ff9aaa" }}>DISCONNECT MT5</button>}
+        </div>
+        <div style={{ color: "#8f8288", fontSize: 10, marginTop: 8 }}>Password-i dergohet vetem te MetaRPC per lidhje dhe nuk ruhet ne databazen e KeliLeliBot.</div>
+      </div>
+
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 9, marginTop: 16 }}>
         <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
           <div style={{ color: "#a99aa1", fontSize: 10 }}>ACCOUNT</div>
