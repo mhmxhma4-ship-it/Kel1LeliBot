@@ -233,7 +233,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     };
 
     void refreshLivePositions();
-    const timer = window.setInterval(() => void refreshLivePositions(), 3000);
+    const timer = window.setInterval(() => void refreshLivePositions(), 500);
     const onVisibility = () => {
       if (document.visibilityState === "visible") void refreshLivePositions();
     };
@@ -403,7 +403,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800 }}>{account ? money(account.equity, currency) : "—"}</div>
         </div>
         <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(214,177,94,.09)" }}>
-          <div style={{ color: "#9aa6b8", fontSize: 10 }}>OPEN P/L <span style={{ color: "#42e6a4", marginLeft: 5 }}>● LIVE 3s</span></div>
+          <div style={{ color: "#9aa6b8", fontSize: 10 }}>OPEN P/L <span style={{ color: "#42e6a4", marginLeft: 5 }}>● LIVE 0.5s</span></div>
           <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800, color: totalProfit >= 0 ? "#42e6a4" : "#ff647f" }}>{money(totalProfit, currency)}</div>
           {liveUpdatedAt ? <div style={{ color: "#82949a", fontSize: 9, marginTop: 4 }}>Updated {liveUpdatedAt}</div> : null}
         </div>
