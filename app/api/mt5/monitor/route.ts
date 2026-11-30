@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hasValidKeliAccess } from "@/lib/mt5-auth";
+import { getKeliAccessId, hasValidKeliAccess } from "@/lib/mt5-auth";
+import { getMT5Connection } from "@/lib/mt5-connections";
 import { getMetaRpcSnapshot, metaRpc } from "@/lib/metarpc";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,8 @@ export async function POST(request: NextRequest) {
   if (!hasValidKeliAccess(request.cookies.get("keli_access")?.value)) {
     return jsonError("Sesioni ka skaduar. Hyr perseri ne KeliLeliBot.", 401);
   }
+  const accessId = getKeliAccessId(request.cookies.get("keli_access")?.value);
+  if (!accessId) return jsonError("Dil dhe hyr perseri me kodin tend te aksesit per te lidhur MT5.", 401);
   const body = await request.json().catch(() => null);
   const enabled = body?.enabled === true;
   const targetProfit = Number(body?.targetProfit);
@@ -23,7 +26,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    let snapshot = await getMetaRpcSnapshot();
+    const connection = await getMT5Connection(accessId);
+    if (!connection) return jsonError("Lidh fillimisht llogarine tende MT5 ne panel.", 409);
+    const terminalId = connection.terminal_id;
+    let snapshot = await getMetaRpcSnapshot(terminalId);
     // Auto Close zbatohet per cdo pozicion te hapur ne llogari: BOT dhe MANUAL.
     // Ne modalitetin total, objektivi llogaritet mbi P/L e kombinuar te te gjitha pozicioneve.
     const allOpenPositions = snapshot.positions;
@@ -35,10 +41,10 @@ export async function POST(request: NextRequest) {
 
     const closed: Array<{ ticket: number; symbol: string; profit: number; source: "BOT" | "MANUAL" }> = [];
     for (const position of toClose) {
-      await metaRpc("/OrderClose", { ticket: position.ticket });
+      await metaRpc("/OrderClose", { ticket: position.ticket }, terminalId);
       closed.push({ ticket: position.ticket, symbol: position.symbol, profit: pnl(position), source: String(position.comment || "").toUpperCase().startsWith("KELILELIBOT") ? "BOT" : "MANUAL" });
     }
-    if (closed.length) snapshot = await getMetaRpcSnapshot();
+    if (closed.length) snapshot = await getMetaRpcSnapshot(terminalId);
 
     return NextResponse.json({
       success: true,
