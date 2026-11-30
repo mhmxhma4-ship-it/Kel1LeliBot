@@ -9,16 +9,15 @@ function apiKey() {
 export async function metaRpc(
   path: string,
   params: Record<string, string | number | boolean> = {},
-  terminalId?: string
+  terminalId: string
 ) {
-  const id = terminalId || process.env.MRPC_TERMINAL_ID;
-  if (!id) throw new Error("Nuk ka terminal MT5 te lidhur me kete perdorues.");
+  if (!terminalId) throw new Error("Nuk ka terminal MT5 te lidhur me kete perdorues.");
   const url = new URL(path, BASE);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
 
   const response = await fetch(url.toString(), {
     method: "GET",
-    headers: { APIKey: apiKey(), id },
+    headers: { APIKey: apiKey(), id: terminalId },
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
@@ -102,7 +101,7 @@ export function normalizePositions(raw: any): any[] {
   }).filter((p: any) => Number.isFinite(p.ticket) && p.ticket > 0);
 }
 
-export async function getMetaRpcSnapshot(terminalId?: string) {
+export async function getMetaRpcSnapshot(terminalId: string) {
   const [account, orders] = await Promise.all([
     metaRpc("/AccountSummary", {}, terminalId),
     metaRpc("/OpenedOrders", { inputSortMode: "Bmt5OpenedOrderSortByOrderTicketIdDesc" }, terminalId),
