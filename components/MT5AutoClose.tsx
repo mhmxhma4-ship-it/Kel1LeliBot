@@ -47,6 +47,7 @@ type SignalInput = {
   confidence?: number;
   stopLoss?: number | null;
   takeProfit?: number | null;
+  atr?: number | null;
 };
 
 export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }) {
@@ -104,7 +105,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       busyRef.current = false;
       setBusy(false);
     }
-  }, [target, mode]);
+  }, [target, mode, signal?.latestCandleAt]);
 
   const executeCurrentSignal = useCallback(async () => {
     const direction = String(signal?.signal ?? "").toUpperCase();
@@ -128,6 +129,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           confidence: signal?.confidence,
           stopLoss: signal?.stopLoss,
           takeProfit: signal?.takeProfit,
+          atr: signal?.atr,
           volume: Number(lotSize),
         }),
       });
