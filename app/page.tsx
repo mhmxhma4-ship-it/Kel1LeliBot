@@ -2044,7 +2044,7 @@ export default function Home() {
           <a href="#live-signal">SIGNAL</a>
           <a href="#performance">PERFORMANCE</a>
           <a href="#trade-history">HISTORY</a>
-          <a href="#mt5-autoclose">MT5 AUTO CLOSE</a>
+          <a href="#mt5-autoclose">MT5 AUTO TRADING</a>
         </nav>
 
         <MT5AutoClose signal={signal} />
