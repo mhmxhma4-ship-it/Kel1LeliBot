@@ -197,8 +197,8 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <div>
           <div style={{ color: "#ff9aaa", fontSize: 10, fontWeight: 900, letterSpacing: 1.6 }}>METATRADER 5 · ACCOUNT LINK</div>
-          <h2 id="mt5-title" style={{ margin: "7px 0 4px", fontSize: 20, color: "#fff" }}>MT5 Auto Close</h2>
-          <div style={{ color: "#a99aa1", fontSize: 12 }}>Mbyll pozicionet e hapura nga KeliLeliBot kur arrihet objektivi i fitimit.</div>
+          <h2 id="mt5-title" style={{ margin: "7px 0 4px", fontSize: 20, color: "#fff" }}>MT5 Auto Trading + Auto Close</h2>
+          <div style={{ color: "#a99aa1", fontSize: 12 }}>Hap BUY/SELL automatikisht ne XAUUSD dhe mbyll pozicionet e KeliLeliBot sipas objektivit te fitimit.</div>
         </div>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 7, borderRadius: 20, padding: "7px 10px", background: connected ? "rgba(66,230,164,.09)" : "rgba(255,101,127,.08)", border: `1px solid ${connected ? "rgba(66,230,164,.25)" : "rgba(255,101,127,.22)"}`, color: connected ? "#42e6a4" : "#ff8196", fontSize: 11, fontWeight: 800 }}>
           <span style={{ width: 7, height: 7, borderRadius: 20, background: connected ? "#42e6a4" : "#ff647f" }} />
