@@ -7,7 +7,7 @@ type MT5Account = {
   balance?: number; equity?: number; margin_free?: number;
 };
 type MT5Position = {
-  ticket: number; magic: number; symbol: string; side: "BUY" | "SELL"; volume: number;
+  ticket: number; magic: number; symbol: string; side: "BUY" | "SELL"; volume: number; comment?: string;
   price_open: number; price_current: number; profit: number; swap: number; total_profit: number;
 };
 type MonitorResponse = {
@@ -49,7 +49,7 @@ export default function MT5AutoClose() {
   const [target, setTarget] = useState("10");
   const [mode, setMode] = useState<"per_position" | "total">("per_position");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("Lidhe terminalin MT5 per te lexuar llogarine.");
+  const [message, setMessage] = useState("Lidhja MetaRPC kontrollon llogarine MT5 dhe pozicionet e KeliLeliBot.");
   const [lastCheck, setLastCheck] = useState("");
   const busyRef = useRef(false);
 
@@ -120,7 +120,7 @@ export default function MT5AutoClose() {
   };
 
   const currency = account?.currency || "USD";
-  const manualPositions = positions.filter((p) => Number(p.magic) === 0);
+  const manualPositions = positions.filter((p) => String(p.comment || "").toUpperCase().startsWith("KELILELIBOT"));
   const totalProfit = manualPositions.reduce((sum, p) => sum + Number(p.total_profit || 0), 0);
 
   return (
@@ -129,7 +129,7 @@ export default function MT5AutoClose() {
         <div>
           <div style={{ color: "#ff9aaa", fontSize: 10, fontWeight: 900, letterSpacing: 1.6 }}>METATRADER 5 · ACCOUNT LINK</div>
           <h2 id="mt5-title" style={{ margin: "7px 0 4px", fontSize: 20, color: "#fff" }}>MT5 Auto Close</h2>
-          <div style={{ color: "#a99aa1", fontSize: 12 }}>Mbyll pozicionet manuale kur arrihet objektivi i fitimit.</div>
+          <div style={{ color: "#a99aa1", fontSize: 12 }}>Mbyll pozicionet e hapura nga KeliLeliBot kur arrihet objektivi i fitimit.</div>
         </div>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 7, borderRadius: 20, padding: "7px 10px", background: connected ? "rgba(66,230,164,.09)" : "rgba(255,101,127,.08)", border: `1px solid ${connected ? "rgba(66,230,164,.25)" : "rgba(255,101,127,.22)"}`, color: connected ? "#42e6a4" : "#ff8196", fontSize: 11, fontWeight: 800 }}>
           <span style={{ width: 7, height: 7, borderRadius: 20, background: connected ? "#42e6a4" : "#ff647f" }} />
@@ -184,11 +184,11 @@ export default function MT5AutoClose() {
 
       <div style={{ marginTop: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-          <strong style={{ fontSize: 12 }}>MANUAL OPEN POSITIONS ({manualPositions.length})</strong>
+          <strong style={{ fontSize: 12 }}>KELILELIBOT OPEN POSITIONS ({manualPositions.length})</strong>
           <span style={{ color: totalProfit >= 0 ? "#42e6a4" : "#ff647f", fontSize: 12, fontWeight: 800 }}>{money(totalProfit, currency)}</span>
         </div>
         {manualPositions.length === 0 ? (
-          <div style={{ color: "#a99aa1", fontSize: 12, padding: "15px 4px" }}>Nuk ka pozicione te hapura ne llogarine MT5.</div>
+          <div style={{ color: "#a99aa1", fontSize: 12, padding: "15px 4px" }}>Nuk ka pozicione te hapura nga KeliLeliBot.</div>
         ) : (
           <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
             <table style={{ minWidth: 620, width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
