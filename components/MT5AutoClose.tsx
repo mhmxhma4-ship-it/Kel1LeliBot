@@ -63,11 +63,13 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [tradeMessage, setTradeMessage] = useState("Auto Trading eshte i ndalur.");
   const [message, setMessage] = useState("Lidhja MetaRPC kontrollon llogarine MT5 dhe pozicionet e KeliLeliBot.");
   const [lastCheck, setLastCheck] = useState("");
+  const [liveUpdatedAt, setLiveUpdatedAt] = useState("");
   const [mt5Login, setMt5Login] = useState("");
   const [mt5Password, setMt5Password] = useState("");
   const [mt5Server, setMt5Server] = useState("");
   const [connectionBusy, setConnectionBusy] = useState(false);
   const busyRef = useRef(false);
+  const livePositionsBusyRef = useRef(false);
   const tradeBusyRef = useRef(false);
   const lastTradeCandleRef = useRef("");
   const reentryPendingRef = useRef(false);
@@ -207,6 +209,41 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       document.removeEventListener("visibilitychange", tick);
     };
   }, [enabled, connected, checkMT5]);
+
+  // Refresh open positions/P&L independently from Auto Close, without running close logic.
+  useEffect(() => {
+    if (!connected) return;
+    let active = true;
+
+    const refreshLivePositions = async () => {
+      if (!active || document.visibilityState !== "visible" || livePositionsBusyRef.current) return;
+      livePositionsBusyRef.current = true;
+      try {
+        const response = await fetch("/api/mt5/positions", { cache: "no-store" });
+        const data = await response.json();
+        if (active && response.ok && data.success && Array.isArray(data.positions)) {
+          setPositions(data.positions);
+          setLiveUpdatedAt(new Date().toLocaleTimeString());
+        }
+      } catch {
+        // Keep the last known P/L visible if a brief network refresh fails.
+      } finally {
+        livePositionsBusyRef.current = false;
+      }
+    };
+
+    void refreshLivePositions();
+    const timer = window.setInterval(() => void refreshLivePositions(), 3000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void refreshLivePositions();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [connected]);
 
   const connect = async () => {
     setEnabled(false);
@@ -366,7 +403,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800 }}>{account ? money(account.equity, currency) : "—"}</div>
         </div>
         <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
-          <div style={{ color: "#a99aa1", fontSize: 10 }}>OPEN P/L</div>
+          <div style={{ color: "#a99aa1", fontSize: 10 }}>OPEN P/L <span style={{ color: "#42e6a4", marginLeft: 5 }}>● LIVE 3s</span></div>
           <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800, color: totalProfit >= 0 ? "#42e6a4" : "#ff647f" }}>{money(totalProfit, currency)}</div>
         </div>
       </div>
