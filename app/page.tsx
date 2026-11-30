@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import GoldChart from "@/components/GoldChart";
 import MT5AutoClose from "@/components/MT5AutoClose";
 
 type Lang =
@@ -2040,7 +2039,6 @@ export default function Home() {
         )}
 
         <nav className="mb-quick-nav mb-sticky-nav" aria-label="Dashboard navigation">
-          <a href="#market-chart">CHART</a>
           <a href="#live-signal">SIGNAL</a>
           <a href="#performance">PERFORMANCE</a>
           <a href="#trade-history">HISTORY</a>
@@ -2516,14 +2514,6 @@ export default function Home() {
               {t("updated")}: {dateInZone(lastUpdate, selectedZone)}
             </span>
           </div>
-        </section>
-
-        <section id="market-chart" className="mb-chart-panel">
-          <div className="mb-section-heading">
-            <div><span className="mb-eyebrow">MARKET OVERVIEW</span><h2>XAU/USD <span>LIVE CHART</span></h2></div>
-            <span className="mb-live-pill"><i /> LIVE</span>
-          </div>
-          <GoldChart />
         </section>
 
         <section id="performance" className="mb-performance-panel" style={{ ...panel, marginBottom: 20 }}>
