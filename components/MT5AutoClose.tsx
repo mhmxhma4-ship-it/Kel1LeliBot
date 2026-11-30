@@ -147,7 +147,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       if (document.visibilityState === "visible") void checkMT5(true);
     };
     tick();
-    const timer = window.setInterval(tick, 2000);
+    const timer = window.setInterval(tick, 10000);
     document.addEventListener("visibilitychange", tick);
     return () => {
       window.clearInterval(timer);
@@ -165,10 +165,11 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       setTradeMessage("Auto Trading u ndal.");
       return;
     }
-    const ok = connected || await checkMT5(false);
+    const ok = await checkMT5(true);
     if (!ok) return;
+    setEnabled(true);
     lastTradeCandleRef.current = "";
-    setTradeMessage("Auto Trading aktiv. Do te ekzekutohen vetem sinjalet e reja XAUUSD ne DEMO.");
+    setTradeMessage("Auto Trading aktiv. Auto Close u aktivizua gjithashtu me objektivin aktual te fitimit.");
     setAutoTrading(true);
   };
 
