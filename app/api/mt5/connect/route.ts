@@ -23,6 +23,30 @@ function accountPayload(snapshot: Awaited<ReturnType<typeof getMetaRpcSnapshot>>
   };
 }
 
+async function getLoginSnapshot(terminalId: string) {
+  const rawAccount = await metaRpc("/AccountSummary", {}, terminalId);
+  const account = {
+    login: rawAccount.accountLogin,
+    server: rawAccount.accountCompanyName,
+    name: rawAccount.accountUserName,
+    currency: rawAccount.accountCurrency,
+    balance: Number(rawAccount.accountBalance ?? 0),
+    equity: Number(rawAccount.accountEquity ?? 0),
+    margin_free: Number(rawAccount.accountMarginFree ?? 0),
+    tradeMode: rawAccount.accountTradeMode,
+    terminalConnected: rawAccount.terminalConnected === true,
+    tradeAllowed: rawAccount.accountTradeAllowed === true && rawAccount.terminalTradeAllowed === true,
+  };
+  let positions: Awaited<ReturnType<typeof getMetaRpcSnapshot>>["positions"] = [];
+  try {
+    positions = (await getMetaRpcSnapshot(terminalId)).positions;
+  } catch {
+    // Login status is based on AccountSummary; trading routes still require
+    // a complete snapshot before any order or close operation.
+  }
+  return { account, positions };
+}
+
 
 export async function GET(request: NextRequest) {
   if (!hasValidKeliAccess(request.cookies.get("keli_access")?.value)) {
@@ -36,7 +60,7 @@ export async function GET(request: NextRequest) {
     if (!connection) {
       return NextResponse.json({ success: true, connected: false, account: null, positions: [] });
     }
-    const snapshot = await getMetaRpcSnapshot(connection.terminal_id);
+    const snapshot = await getLoginSnapshot(connection.terminal_id);
     if (!snapshot.account.terminalConnected) {
       return NextResponse.json({
         success: true, connected: false, account: snapshot.account, positions: [],
@@ -71,7 +95,7 @@ export async function POST(request: NextRequest) {
   try {
     const current = await getMT5Connection(accessId);
     if (current && current.mt5_login === loginText && current.mt5_server.toLowerCase() === server.toLowerCase()) {
-      const currentSnapshot = await getMetaRpcSnapshot(current.terminal_id);
+      const currentSnapshot = await getLoginSnapshot(current.terminal_id);
       if (currentSnapshot.account.terminalConnected) {
         return NextResponse.json({
           ...accountPayload(currentSnapshot),
@@ -145,9 +169,7 @@ export async function POST(request: NextRequest) {
       ...accountPayload(snapshot),
       mt5Login: loginText,
       mt5Server: server,
-      message: positions.length >= 0
-        ? "MT5 u lidh me sukses. Kjo llogari eshte e vecuar per kodin tend te aksesit."
-        : "MT5 u lidh, por pozicionet nuk u lexuan.",
+      message: "MT5 u lidh me sukses. Kjo llogari eshte e vecuar per kodin tend te aksesit.",
     });
   } catch (e) {
     if (newTerminalId) await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
