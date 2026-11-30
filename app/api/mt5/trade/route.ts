@@ -97,7 +97,10 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    await metaRpc("/SymbolSelect", { symbol: SYMBOL, select: true });
+    const selected = await metaRpc("/SymbolSelect", { symbol: SYMBOL, select: true });
+    if (selected?.success === false) {
+      return fail("MetaRPC nuk arriti te aktivizoje XAUUSD ne Market Watch.", 409);
+    }
     const symbolResponse = await metaRpc("/SymbolParamsMany", { symbolName: SYMBOL });
     const symbolInfo = Array.isArray(symbolResponse?.symbolInfos)
       ? symbolResponse.symbolInfos.find((item: any) => item.name === SYMBOL)
