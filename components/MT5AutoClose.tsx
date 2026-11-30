@@ -126,8 +126,13 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       setTradeMessage(data.message || "Kontrolli i sinjalit u krye.");
       lastTradeCandleRef.current = candle;
     } catch (error) {
-      setTradeMessage(error instanceof Error ? error.message : "Ekzekutimi i sinjalit deshtoi.");
-      lastTradeCandleRef.current = candle;
+      const errorMessage = error instanceof Error ? error.message : "Ekzekutimi i sinjalit deshtoi.";
+      setTradeMessage(errorMessage);
+      // A stale/invalid timestamp is not a completed attempt; allow retry
+      // after the next signal refresh instead of permanently skipping this candle.
+      if (!errorMessage.toLowerCase().includes("sinjali eshte i vjeter")) {
+        lastTradeCandleRef.current = candle;
+      }
     } finally {
       tradeBusyRef.current = false;
     }
