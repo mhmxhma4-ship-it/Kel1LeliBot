@@ -56,6 +56,8 @@ export function normalizePositions(raw: any): any[] {
       volume: Number(item.volume ?? item.lots ?? item.volumeCurrent ?? 0),
       price_open: Number(item.priceOpen ?? item.openPrice ?? item.price ?? 0),
       price_current: Number(item.priceCurrent ?? item.currentPrice ?? 0),
+      stop_loss: Number(item.stopLoss ?? item.sl ?? item.stop_loss ?? 0),
+      take_profit: Number(item.takeProfit ?? item.tp ?? item.take_profit ?? 0),
       profit,
       swap,
       total_profit: Number(item.totalProfit ?? item.profitTotal ?? (profit + swap)),
