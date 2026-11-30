@@ -288,7 +288,13 @@ def mt5_close_position(ticket: int, authorization: str | None = Header(default=N
             is_buy = position.type == mt5.POSITION_TYPE_BUY
             close_type = mt5.ORDER_TYPE_SELL if is_buy else mt5.ORDER_TYPE_BUY
             close_price = float(tick.bid if is_buy else tick.ask)
-            fill_mode = mt5.ORDER_FILLING_IOC if (int(symbol_info.filling_mode) & mt5.SYMBOL_FILLING_IOC) else mt5.ORDER_FILLING_FOK
+            supported_fill = int(symbol_info.filling_mode)
+            if supported_fill & mt5.SYMBOL_FILLING_IOC:
+                fill_mode = mt5.ORDER_FILLING_IOC
+            elif supported_fill & mt5.SYMBOL_FILLING_FOK:
+                fill_mode = mt5.ORDER_FILLING_FOK
+            else:
+                fill_mode = mt5.ORDER_FILLING_RETURN
 
             request = {
                 "action": mt5.TRADE_ACTION_DEAL,
