@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import GoldChart from "@/components/GoldChart";
+import MT5AutoClose from "@/components/MT5AutoClose";
 
 type Lang =
   | "sq" | "en" | "el" | "it" | "es" | "pt" | "fr"
@@ -2043,7 +2044,10 @@ export default function Home() {
           <a href="#live-signal">SIGNAL</a>
           <a href="#performance">PERFORMANCE</a>
           <a href="#trade-history">HISTORY</a>
+          <a href="#mt5-autoclose">MT5 AUTO CLOSE</a>
         </nav>
+
+        <MT5AutoClose />
 
         {menuOpen && (
           <section
