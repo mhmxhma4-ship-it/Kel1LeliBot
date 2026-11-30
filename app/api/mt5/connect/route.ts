@@ -92,16 +92,42 @@ export async function POST(request: NextRequest) {
       password,
       server,
     });
-    const snapshot = await getMetaRpcSnapshot(newTerminalId);
 
-    if (!snapshot.account.terminalConnected) {
+    // Confirm the account itself first. A failure in OpenedOrders must not
+    // reject a valid MT5 login; position-dependent trading routes remain strict.
+    const rawAccount = await metaRpc("/AccountSummary", {}, newTerminalId);
+    const account = {
+      login: rawAccount.accountLogin,
+      server: rawAccount.accountCompanyName,
+      name: rawAccount.accountUserName,
+      currency: rawAccount.accountCurrency,
+      balance: Number(rawAccount.accountBalance ?? 0),
+      equity: Number(rawAccount.accountEquity ?? 0),
+      margin_free: Number(rawAccount.accountMarginFree ?? 0),
+      tradeMode: rawAccount.accountTradeMode,
+      terminalConnected: rawAccount.terminalConnected === true,
+      tradeAllowed: rawAccount.accountTradeAllowed === true && rawAccount.terminalTradeAllowed === true,
+    };
+
+    if (!account.terminalConnected) {
       await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
       return error("MetaRPC krijoi terminalin, por MT5 nuk konfirmoi lidhjen.", 502);
     }
-    if (String(snapshot.account.login) !== loginText) {
+    if (String(account.login) !== loginText) {
       await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
       return error("Login-i i kthyer nga MT5 nuk perputhet me llogarine e kerkuar.", 409);
     }
+
+    // Position list is supplementary for the login screen. If unavailable,
+    // keep the account connected; Auto Close/Trading still require a valid
+    // full snapshot and will fail closed rather than trade without positions.
+    let positions: Awaited<ReturnType<typeof getMetaRpcSnapshot>>["positions"] = [];
+    try {
+      positions = (await getMetaRpcSnapshot(newTerminalId)).positions;
+    } catch {
+      positions = [];
+    }
+    const snapshot = { account, positions };
 
     await saveMT5Connection({
       access_code_id: accessId,
@@ -119,7 +145,9 @@ export async function POST(request: NextRequest) {
       ...accountPayload(snapshot),
       mt5Login: loginText,
       mt5Server: server,
-      message: "MT5 u lidh me sukses. Kjo llogari eshte e vecuar per kodin tend te aksesit.",
+      message: positions.length >= 0
+        ? "MT5 u lidh me sukses. Kjo llogari eshte e vecuar per kodin tend te aksesit."
+        : "MT5 u lidh, por pozicionet nuk u lexuan.",
     });
   } catch (e) {
     if (newTerminalId) await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
