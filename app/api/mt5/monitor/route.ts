@@ -37,12 +37,13 @@ export async function POST(request: NextRequest) {
   try {
     let snapshot = await mt5Request("/positions");
     const positions = Array.isArray(snapshot.positions) ? snapshot.positions : [];
+    const manualPositions = positions.filter((position: any) => Number(position.magic) === 0);
     const closed: Array<{ ticket: number; symbol: string; profit: number; result: unknown }> = [];
     const pnl = (position: any) => Number(position.total_profit ?? (Number(position.profit || 0) + Number(position.swap || 0)));
-    if (enabled && positions.length > 0) {
+    if (enabled && manualPositions.length > 0) {
       const toClose = mode === "total"
-        ? positions.reduce((sum: number, position: any) => sum + pnl(position), 0) >= targetProfit ? positions : []
-        : positions.filter((position: any) => pnl(position) >= targetProfit);
+        ? manualPositions.reduce((sum: number, position: any) => sum + pnl(position), 0) >= targetProfit ? manualPositions : []
+        : manualPositions.filter((position: any) => pnl(position) >= targetProfit);
       for (const position of toClose) {
         const result = await mt5Request(`/close/${encodeURIComponent(String(position.ticket))}`, "POST");
         closed.push({ ticket: Number(position.ticket), symbol: String(position.symbol || ""), profit: pnl(position), result });
