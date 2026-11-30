@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hasValidKeliAccess } from "@/lib/mt5-auth";
+import { getKeliAccessId, hasValidKeliAccess } from "@/lib/mt5-auth";
+import { getMT5Connection } from "@/lib/mt5-connections";
 import { getMetaRpcSnapshot, metaRpc } from "@/lib/metarpc";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ function fail(message: string, status = 400) {
   return NextResponse.json({ success: false, placed: false, message }, { status });
 }
 
-async function claimTrade(signal: string, latestCandleAt: string): Promise<boolean> {
+async function claimTrade(signal: string, latestCandleAt: string, accessId: string): Promise<boolean> {
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceKey) {
@@ -30,7 +31,7 @@ async function claimTrade(signal: string, latestCandleAt: string): Promise<boole
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        p_symbol: "KELILELIBOT:XAUUSD",
+        p_symbol: "KELILELIBOT:" + accessId + ":XAUUSD",
         p_signal: signal,
         p_latest_candle_at: latestCandleAt,
       }),
@@ -53,6 +54,8 @@ export async function POST(request: NextRequest) {
   if (!hasValidKeliAccess(request.cookies.get("keli_access")?.value)) {
     return fail("Sesioni ka skaduar. Hyr perseri ne KeliLeliBot.", 401);
   }
+  const accessId = getKeliAccessId(request.cookies.get("keli_access")?.value);
+  if (!accessId) return fail("Dil dhe hyr perseri me kodin tend te aksesit per te lidhur MT5.", 401);
 
   const body = await request.json().catch(() => null);
   const signal = String(body?.signal ?? "").toUpperCase();
@@ -79,7 +82,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const snapshot = await getMetaRpcSnapshot();
+    const connection = await getMT5Connection(accessId);
+    if (!connection) return fail("Lidh fillimisht llogarine tende MT5 ne panel.", 409);
+    const terminalId = connection.terminal_id;
+    const snapshot = await getMetaRpcSnapshot(terminalId);
     if (!snapshot.account.terminalConnected || !snapshot.account.tradeAllowed) {
       return fail("MT5 nuk eshte i lidhur ose tregtimi nuk lejohet ne terminal.", 409);
     }
@@ -99,11 +105,11 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const selected = await metaRpc("/SymbolSelect", { symbol: SYMBOL, select: true });
+    const selected = await metaRpc("/SymbolSelect", { symbol: SYMBOL, select: true }, terminalId);
     if (selected?.success === false) {
       return fail("MetaRPC nuk arriti te aktivizoje XAUUSD ne Market Watch.", 409);
     }
-    const symbolResponse = await metaRpc("/SymbolParamsMany", { symbolName: SYMBOL });
+    const symbolResponse = await metaRpc("/SymbolParamsMany", { symbolName: SYMBOL }, terminalId);
     const symbolInfo = Array.isArray(symbolResponse?.symbolInfos)
       ? symbolResponse.symbolInfos.find((item: any) => item.name === SYMBOL)
       : null;
@@ -144,7 +150,7 @@ export async function POST(request: NextRequest) {
       return fail("SELL u bllokua: SL/TP nuk kalojne distancen minimale te brokerit.", 409);
     }
 
-    const claimed = await claimTrade(signal, latestCandleAt);
+    const claimed = await claimTrade(signal, latestCandleAt, accessId);
     if (!claimed) {
       return NextResponse.json({
         success: true,
@@ -162,7 +168,7 @@ export async function POST(request: NextRequest) {
       takeProfit,
       comment: BOT_COMMENT,
       expertId: BOT_MAGIC,
-    });
+    }, terminalId);
 
     const returnedCode = Number(result?.returnedCode);
     if (returnedCode !== 10009 && returnedCode !== 10008) {
