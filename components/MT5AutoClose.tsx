@@ -73,6 +73,32 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const reentryPendingRef = useRef(false);
   const reentryAfterCandleRef = useRef("");
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/mt5/connect", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!active) return;
+        if (response.ok && data.connected) {
+          setAccount(data.account || null);
+          setPositions(Array.isArray(data.positions) ? data.positions : []);
+          setMt5Login(String(data.account?.login ?? ""));
+          setMt5Server(String(data.account?.server ?? ""));
+          setConnected(true);
+          setMessage("Llogaria jote MT5 u rikthye me sukses.");
+        } else {
+          setConnected(false);
+          setAccount(null);
+          setPositions([]);
+          if (data.error) setMessage(data.error);
+        }
+      })
+      .catch(() => {
+        if (active) setMessage("Nuk u verifikua lidhja e ruajtur MT5.");
+      });
+    return () => { active = false; };
+  }, []);
+
   const checkMT5 = useCallback(async (autoClose: boolean): Promise<boolean> => {
     if (busyRef.current) return false;
     busyRef.current = true;
