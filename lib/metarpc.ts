@@ -37,7 +37,6 @@ export async function connectMetaRpcAccount(input: {
   login: number;
   password: string;
   server: string;
-  name: string;
 }) {
   const response = await fetch(`${BASE}/ConnectEx`, {
     method: "POST",
