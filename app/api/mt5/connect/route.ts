@@ -1,0 +1,163 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getKeliAccessId, hasValidKeliAccess } from "@/lib/mt5-auth";
+import { getMT5Connection, saveMT5Connection, deleteMT5Connection } from "@/lib/mt5-connections";
+import { connectMetaRpcAccount, getMetaRpcSnapshot, metaRpc } from "@/lib/metarpc";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+function error(message: string, status = 400) {
+  return NextResponse.json({ success: false, connected: false, error: message }, { status });
+}
+
+function accountPayload(snapshot: Awaited<ReturnType<typeof getMetaRpcSnapshot>>) {
+  return {
+    success: true,
+    connected: true,
+    account: snapshot.account,
+    positions: snapshot.positions,
+    botPositions: snapshot.positions.filter((p: any) =>
+      String(p.comment || "").toUpperCase().startsWith("KELILELIBOT")
+    ),
+  };
+}
+
+function isDemo(snapshot: Awaited<ReturnType<typeof getMetaRpcSnapshot>>) {
+  return String(snapshot.account.tradeMode ?? "").toUpperCase().includes("DEMO");
+}
+
+export async function GET(request: NextRequest) {
+  if (!hasValidKeliAccess(request.cookies.get("keli_access")?.value)) {
+    return error("Sesioni ka skaduar. Hyr perseri.", 401);
+  }
+  const accessId = getKeliAccessId(request.cookies.get("keli_access")?.value);
+  if (!accessId) return error("Dil dhe hyr perseri me kodin tend te aksesit.", 401);
+
+  try {
+    const connection = await getMT5Connection(accessId);
+    if (!connection) {
+      return NextResponse.json({ success: true, connected: false, account: null, positions: [] });
+    }
+    const snapshot = await getMetaRpcSnapshot(connection.terminal_id);
+    if (!snapshot.account.terminalConnected) {
+      return NextResponse.json({
+        success: true, connected: false, account: snapshot.account, positions: [],
+        error: "Terminali MT5 nuk eshte me i lidhur. Provo ta lidhesh perseri.",
+      });
+    }
+    if (!isDemo(snapshot)) {
+      return error("Siguria aktive: ky bot lejon vetem llogari DEMO.", 403);
+    }
+    return NextResponse.json(accountPayload(snapshot));
+  } catch (e) {
+    return error(e instanceof Error ? e.message : "Nuk u lexua lidhja MT5.", 503);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (!hasValidKeliAccess(request.cookies.get("keli_access")?.value)) {
+    return error("Sesioni ka skaduar. Hyr perseri.", 401);
+  }
+  const accessId = getKeliAccessId(request.cookies.get("keli_access")?.value);
+  if (!accessId) return error("Dil dhe hyr perseri me kodin tend te aksesit.", 401);
+
+  const body = await request.json().catch(() => null);
+  const loginText = String(body?.login ?? "").trim();
+  const password = typeof body?.password === "string" ? body.password : "";
+  const server = typeof body?.server === "string" ? body.server.trim() : "";
+
+  if (!/^\d{4,20}$/.test(loginText)) return error("MT5 Login duhet te permbaje vetem numra.");
+  if (!password || password.length > 128) return error("Vendos password-in e tregtimit MT5.");
+  if (!server || server.length > 120) return error("Vendos emrin e sakte te serverit MT5.");
+  const login = Number(loginText);
+  if (!Number.isSafeInteger(login)) return error("MT5 Login nuk eshte numer valid.");
+
+  let newTerminalId = "";
+  try {
+    const current = await getMT5Connection(accessId);
+    if (current && current.mt5_login === loginText && current.mt5_server.toLowerCase() === server.toLowerCase()) {
+      const currentSnapshot = await getMetaRpcSnapshot(current.terminal_id);
+      if (currentSnapshot.account.terminalConnected && isDemo(currentSnapshot)) {
+        return NextResponse.json({
+          ...accountPayload(currentSnapshot),
+          message: "Kjo llogari MT5 eshte tashme e lidhur.",
+        });
+      }
+    }
+
+    if (current) {
+      const oldSnapshot = await getMetaRpcSnapshot(current.terminal_id);
+      if (oldSnapshot.positions.length > 0) {
+        return error("Nuk mund ta nderrosh llogarine: ke pozicione te hapura ne MT5. Mbylli fillimisht.", 409);
+      }
+    }
+
+    newTerminalId = await connectMetaRpcAccount({
+      login,
+      password,
+      server,
+      name: `KeliLeliBot-${accessId.slice(0, 8)}`,
+    });
+    const snapshot = await getMetaRpcSnapshot(newTerminalId);
+
+    if (!snapshot.account.terminalConnected) {
+      await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
+      return error("MetaRPC krijoi terminalin, por MT5 nuk konfirmoi lidhjen.", 502);
+    }
+    if (String(snapshot.account.login) !== loginText) {
+      await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
+      return error("Login-i i kthyer nga MT5 nuk perputhet me llogarine e kerkuar.", 409);
+    }
+    if (!isDemo(snapshot)) {
+      await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
+      return error("Per momentin KeliLeliBot pranon vetem llogari MT5 DEMO. Llogaria LIVE nuk u lidh.", 403);
+    }
+    if (!snapshot.account.tradeAllowed) {
+      await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
+      return error("Llogaria u lidh, por brokeri nuk lejon tregtimin. Kontrollo lejen Algo/Trading.", 409);
+    }
+
+    await saveMT5Connection({
+      access_code_id: accessId,
+      terminal_id: newTerminalId,
+      mt5_login: loginText,
+      mt5_server: server,
+      connected_at: new Date().toISOString(),
+    });
+
+    if (current && current.terminal_id !== newTerminalId) {
+      await metaRpc("/Disconnect", {}, current.terminal_id).catch(() => null);
+    }
+
+    return NextResponse.json({
+      ...accountPayload(snapshot),
+      message: "MT5 u lidh me sukses. Kjo llogari eshte e vecuar per kodin tend te aksesit.",
+    });
+  } catch (e) {
+    if (newTerminalId) await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
+    return error(e instanceof Error ? e.message : "Lidhja me MT5 deshtoi.", 503);
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  if (!hasValidKeliAccess(request.cookies.get("keli_access")?.value)) {
+    return error("Sesioni ka skaduar. Hyr perseri.", 401);
+  }
+  const accessId = getKeliAccessId(request.cookies.get("keli_access")?.value);
+  if (!accessId) return error("Dil dhe hyr perseri me kodin tend te aksesit.", 401);
+
+  try {
+    const connection = await getMT5Connection(accessId);
+    if (!connection) return NextResponse.json({ success: true, connected: false });
+    const snapshot = await getMetaRpcSnapshot(connection.terminal_id);
+    if (snapshot.positions.length > 0) {
+      return error("Ka pozicione te hapura. Mbylli para se te shkeputesh MT5; Disconnect nuk i mbyll pozicionet.", 409);
+    }
+    await metaRpc("/Disconnect", {}, connection.terminal_id);
+    await deleteMT5Connection(accessId);
+    return NextResponse.json({ success: true, connected: false, message: "MT5 u shkeput. Nuk kishte pozicione te hapura." });
+  } catch (e) {
+    return error(e instanceof Error ? e.message : "Shkeputja e MT5 deshtoi.", 503);
+  }
+}
