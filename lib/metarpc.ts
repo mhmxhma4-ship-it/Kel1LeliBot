@@ -50,7 +50,10 @@ export async function connectMetaRpcAccount(input: {
       password: input.password,
       mtClusterName: input.server,
       timeoutSeconds: 42,
-      name: input.name,
+      // MetaRPC already has legacy terminal IDs created with an empty name.
+      // Keep this field empty so ConnectEx reuses that existing terminal instead
+      // of rejecting it because the requested name differs.
+      name: "",
       expiration: 0,
     }),
     cache: "no-store",
