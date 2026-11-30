@@ -217,7 +217,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         <div>
           <div style={{ color: "#ff9aaa", fontSize: 10, fontWeight: 900, letterSpacing: 1.6 }}>METATRADER 5 · ACCOUNT LINK</div>
           <h2 id="mt5-title" style={{ margin: "7px 0 4px", fontSize: 20, color: "#fff" }}>MT5 Auto Trading + Auto Close</h2>
-          <div style={{ color: "#a99aa1", fontSize: 12 }}>Hap BUY/SELL automatikisht ne XAUUSD dhe mbyll pozicionet e KeliLeliBot sipas objektivit te fitimit.</div>
+          <div style={{ color: "#a99aa1", fontSize: 12 }}>Hap BUY/SELL automatikisht ne XAUUSD dhe mbyll pozicionet BOT dhe MANUAL sipas objektivit te fitimit.</div>
         </div>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 7, borderRadius: 20, padding: "7px 10px", background: connected ? "rgba(66,230,164,.09)" : "rgba(255,101,127,.08)", border: `1px solid ${connected ? "rgba(66,230,164,.25)" : "rgba(255,101,127,.22)"}`, color: connected ? "#42e6a4" : "#ff8196", fontSize: 11, fontWeight: 800 }}>
           <span style={{ width: 7, height: 7, borderRadius: 20, background: connected ? "#42e6a4" : "#ff647f" }} />
@@ -321,7 +321,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           </div>
         )}
         <div style={{ marginTop: 10, color: "#9b8991", fontSize: 10 }}>
-          Auto Close monitoron vetem pozicionet BOT. Pozicionet MANUAL shfaqen vetem per vezhgim.
+          Auto Close monitoron dhe mund te mbylle pozicionet BOT dhe MANUAL. Ne 'Per position' objektivi zbatohet per secilin pozicion; ne 'All positions together' llogaritet fitimi i kombinuar.
         </div>
       </div>
       <p style={{ margin: "14px 0 0", color: "#9b8991", fontSize: 10, lineHeight: 1.6 }}>
