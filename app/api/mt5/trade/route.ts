@@ -58,8 +58,7 @@ export async function POST(request: NextRequest) {
   const signal = String(body?.signal ?? "").toUpperCase();
   const latestCandleAt = String(body?.latestCandleAt ?? "");
   const confidence = Number(body?.confidence);
-  const stopLossInput = Number(body?.stopLoss);
-  const takeProfitInput = Number(body?.takeProfit);
+  const atrInput = Number(body?.atr);
   const volume = Number(body?.volume);
 
   if (signal !== "BUY" && signal !== "SELL") {
@@ -72,8 +71,8 @@ export async function POST(request: NextRequest) {
   if (!Number.isFinite(confidence) || confidence < 50) {
     return fail("Confidence eshte nen pragun minimal 50.");
   }
-  if (!Number.isFinite(stopLossInput) || !Number.isFinite(takeProfitInput) || stopLossInput <= 0 || takeProfitInput <= 0) {
-    return fail("Sinjali nuk ka Stop Loss dhe Take Profit valide.");
+  if (!Number.isFinite(atrInput) || atrInput <= 0) {
+    return fail("Sinjali nuk ka ATR valide per llogaritjen e Stop Loss dhe Take Profit.");
   }
   if (!Number.isFinite(volume) || volume < 0.01 || volume > 100) {
     return fail("Lot Size duhet te jete nga 0.01 deri ne 100.");
@@ -130,16 +129,19 @@ export async function POST(request: NextRequest) {
       return fail("MetaRPC nuk ktheu kuotim ose specifikime valide per XAUUSD.", 503);
     }
 
-    const stopLoss = roundToDigits(stopLossInput, digits);
-    const takeProfit = roundToDigits(takeProfitInput, digits);
+    // Recalculate SL/TP from the live MT5 quote because the M5 signal close can be behind the current price.
     const minDistance = Math.max(0, stopsLevel) * point;
+    const riskDistance = Math.max(atrInput * 1.5, minDistance + point);
+    const entryPrice = signal === "BUY" ? ask : bid;
+    const direction = signal === "BUY" ? 1 : -1;
+    const stopLoss = roundToDigits(entryPrice - direction * riskDistance, digits);
+    const takeProfit = roundToDigits(entryPrice + direction * riskDistance * 2, digits);
 
-    if (signal === "BUY") {
-      if (!(stopLoss < bid - minDistance && takeProfit > ask + minDistance)) {
-        return fail("BUY u bllokua: SL/TP nuk jane ne anen ose distancen e duhur nga cmimi aktual.", 409);
-      }
-    } else if (!(stopLoss > ask + minDistance && takeProfit < bid - minDistance)) {
-      return fail("SELL u bllokua: SL/TP nuk jane ne anen ose distancen e duhur nga cmimi aktual.", 409);
+    if (signal === "BUY" && !(stopLoss < bid - minDistance && takeProfit > ask + minDistance)) {
+      return fail("BUY u bllokua: SL/TP nuk kalojne distancen minimale te brokerit.", 409);
+    }
+    if (signal === "SELL" && !(stopLoss > ask + minDistance && takeProfit < bid - minDistance)) {
+      return fail("SELL u bllokua: SL/TP nuk kalojne distancen minimale te brokerit.", 409);
     }
 
     const claimed = await claimTrade(signal, latestCandleAt);
