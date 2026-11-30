@@ -63,6 +63,10 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [tradeMessage, setTradeMessage] = useState("Auto Trading eshte i ndalur.");
   const [message, setMessage] = useState("Lidhja MetaRPC kontrollon llogarine MT5 dhe pozicionet e KeliLeliBot.");
   const [lastCheck, setLastCheck] = useState("");
+  const [mt5Login, setMt5Login] = useState("");
+  const [mt5Password, setMt5Password] = useState("");
+  const [mt5Server, setMt5Server] = useState("");
+  const [connectionBusy, setConnectionBusy] = useState(false);
   const busyRef = useRef(false);
   const tradeBusyRef = useRef(false);
   const lastTradeCandleRef = useRef("");
