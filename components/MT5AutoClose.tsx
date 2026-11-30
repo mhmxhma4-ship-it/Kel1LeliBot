@@ -55,6 +55,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [connected, setConnected] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [target, setTarget] = useState("10");
+  const [lotSize, setLotSize] = useState("0.01");
   const [mode, setMode] = useState<"per_position" | "total">("per_position");
   const [busy, setBusy] = useState(false);
   const [autoTrading, setAutoTrading] = useState(false);
@@ -117,6 +118,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           confidence: signal?.confidence,
           stopLoss: signal?.stopLoss,
           takeProfit: signal?.takeProfit,
+          volume: Number(lotSize),
         }),
       });
       const data = await response.json();
@@ -129,7 +131,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     } finally {
       tradeBusyRef.current = false;
     }
-  }, [autoTrading, signal]);
+  }, [autoTrading, signal, lotSize]);
 
   useEffect(() => {
     if (!autoTrading) return;
@@ -163,6 +165,16 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     if (autoTrading) {
       setAutoTrading(false);
       setTradeMessage("Auto Trading u ndal.");
+      return;
+    }
+    const profitAmount = Number(target);
+    const volumeAmount = Number(lotSize);
+    if (!Number.isFinite(profitAmount) || profitAmount <= 0 || profitAmount > 1000000) {
+      setTradeMessage("Vendos Profit Target nga 0.01 deri ne 1,000,000.");
+      return;
+    }
+    if (!Number.isFinite(volumeAmount) || volumeAmount < 0.01 || volumeAmount > 100) {
+      setTradeMessage("Lot Size duhet te jete nga 0.01 deri ne 100.");
       return;
     }
     const ok = await checkMT5(true);
@@ -226,10 +238,14 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 15 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10, marginTop: 15 }}>
         <label style={{ color: "#d8cbd0", fontSize: 11, fontWeight: 800 }}>
           PROFIT TARGET ({currency})
-          <input type="number" min="0.01" step="0.01" value={target} onChange={(e) => setTarget(e.target.value)} style={{ ...field, marginTop: 7 }} disabled={enabled} />
+          <input type="number" min="0.01" max="1000000" step="0.01" value={target} onChange={(e) => setTarget(e.target.value)} style={{ ...field, marginTop: 7 }} disabled={enabled} />
+        </label>
+        <label style={{ color: "#d8cbd0", fontSize: 11, fontWeight: 800 }}>
+          LOT SIZE
+          <input type="number" min="0.01" max="100" step="0.01" value={lotSize} onChange={(e) => setLotSize(e.target.value)} style={{ ...field, marginTop: 7 }} disabled={autoTrading} />
         </label>
         <label style={{ color: "#d8cbd0", fontSize: 11, fontWeight: 800 }}>
           CLOSE MODE
@@ -287,7 +303,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         )}
       </div>
       <p style={{ margin: "14px 0 0", color: "#9b8991", fontSize: 10, lineHeight: 1.6 }}>
-        Auto Trading dhe Auto Close punojne vetem kur kjo faqe eshte e hapur dhe aktive. Auto Trading hap vetem XAUUSD me 0.01 lot ne llogari DEMO, nje pozicion ne here dhe maksimumi nje urdher per qiri M5.
+        Auto Trading dhe Auto Close punojne vetem kur kjo faqe eshte e hapur dhe aktive. Auto Trading hap vetem XAUUSD me lotin e zgjedhur ne llogari DEMO, nje pozicion ne here dhe maksimumi nje urdher per qiri M5.
       </p>
     </section>
   );
