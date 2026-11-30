@@ -82,8 +82,8 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         if (response.ok && data.connected) {
           setAccount(data.account || null);
           setPositions(Array.isArray(data.positions) ? data.positions : []);
-          setMt5Login(String(data.account?.login ?? ""));
-          setMt5Server(String(data.account?.server ?? ""));
+          setMt5Login(String(data.mt5Login ?? data.account?.login ?? ""));
+          setMt5Server(String(data.mt5Server ?? ""));
           setConnected(true);
           setMessage("Llogaria jote MT5 u rikthye me sukses.");
         } else {
@@ -231,6 +231,8 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       setAccount(data.account || null);
       setPositions(Array.isArray(data.positions) ? data.positions : []);
       setConnected(true);
+      setMt5Login(String(data.mt5Login ?? mt5Login));
+      setMt5Server(String(data.mt5Server ?? mt5Server));
       setMt5Password("");
       setLastCheck(new Date().toLocaleTimeString());
       setMessage(data.message || "MT5 u lidh me sukses.");
