@@ -89,9 +89,6 @@ export async function POST(request: NextRequest) {
     if (!snapshot.account.terminalConnected || !snapshot.account.tradeAllowed) {
       return fail("MT5 nuk eshte i lidhur ose tregtimi nuk lejohet ne terminal.", 409);
     }
-    if (!String(snapshot.account.tradeMode ?? "").includes("DEMO")) {
-      return fail("Siguria aktive: Auto Trading lejohet vetem ne llogari DEMO.", 403);
-    }
 
     const existingBotPosition = snapshot.positions.find((position: any) =>
       position.symbol.toUpperCase() === SYMBOL &&
@@ -115,7 +112,7 @@ export async function POST(request: NextRequest) {
       : null;
 
     if (!symbolInfo || symbolInfo.exist === false) {
-      return fail("Simboli XAUUSD nuk u gjet ne serverin MetaQuotes-Demo. Nuk u hap asnje pozicion.", 409);
+      return fail("Simboli XAUUSD nuk u gjet ne serverin e lidhur MT5. Kontrollo emrin e simbolit te brokeri. Nuk u hap asnje pozicion.", 409);
     }
 
     const minVolume = Number(symbolInfo.volumeMin ?? 0.01);
@@ -179,7 +176,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       placed: true,
-      message: `${signal} XAUUSD u hap ne DEMO me ${volume} lot. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
+      message: `${signal} XAUUSD u hap ne llogarine MT5 me ${volume} lot. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
       ticket: result?.order ?? null,
       deal: result?.deal ?? null,
       volume: Number(result?.volume ?? volume),
