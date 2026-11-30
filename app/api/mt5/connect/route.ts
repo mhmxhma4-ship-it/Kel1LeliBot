@@ -23,9 +23,6 @@ function accountPayload(snapshot: Awaited<ReturnType<typeof getMetaRpcSnapshot>>
   };
 }
 
-function isDemo(snapshot: Awaited<ReturnType<typeof getMetaRpcSnapshot>>) {
-  return String(snapshot.account.tradeMode ?? "").toUpperCase().includes("DEMO");
-}
 
 export async function GET(request: NextRequest) {
   if (!hasValidKeliAccess(request.cookies.get("keli_access")?.value)) {
@@ -45,9 +42,6 @@ export async function GET(request: NextRequest) {
         success: true, connected: false, account: snapshot.account, positions: [],
         error: "Terminali MT5 nuk eshte me i lidhur. Provo ta lidhesh perseri.",
       });
-    }
-    if (!isDemo(snapshot)) {
-      return error("Siguria aktive: ky bot lejon vetem llogari DEMO.", 403);
     }
     return NextResponse.json({ ...accountPayload(snapshot), mt5Login: connection.mt5_login, mt5Server: connection.mt5_server });
   } catch (e) {
@@ -78,7 +72,7 @@ export async function POST(request: NextRequest) {
     const current = await getMT5Connection(accessId);
     if (current && current.mt5_login === loginText && current.mt5_server.toLowerCase() === server.toLowerCase()) {
       const currentSnapshot = await getMetaRpcSnapshot(current.terminal_id);
-      if (currentSnapshot.account.terminalConnected && isDemo(currentSnapshot)) {
+      if (currentSnapshot.account.terminalConnected) {
         return NextResponse.json({
           ...accountPayload(currentSnapshot),
           message: "Kjo llogari MT5 eshte tashme e lidhur.",
@@ -108,14 +102,6 @@ export async function POST(request: NextRequest) {
     if (String(snapshot.account.login) !== loginText) {
       await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
       return error("Login-i i kthyer nga MT5 nuk perputhet me llogarine e kerkuar.", 409);
-    }
-    if (!isDemo(snapshot)) {
-      await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
-      return error("Per momentin KeliLeliBot pranon vetem llogari MT5 DEMO. Llogaria LIVE nuk u lidh.", 403);
-    }
-    if (!snapshot.account.tradeAllowed) {
-      await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
-      return error("Llogaria u lidh, por brokeri nuk lejon tregtimin. Kontrollo lejen Algo/Trading.", 409);
     }
 
     await saveMT5Connection({
