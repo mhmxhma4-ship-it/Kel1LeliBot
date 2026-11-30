@@ -17,19 +17,19 @@ type MonitorResponse = {
 
 const panel: React.CSSProperties = {
   marginTop: 16, padding: 18, borderRadius: 16,
-  border: "1px solid rgba(255, 65, 105, .22)",
-  background: "linear-gradient(145deg, rgba(42,13,24,.82), rgba(15,9,15,.9))",
+  border: "1px solid rgba(214, 177, 94, .24)",
+  background: "linear-gradient(145deg, rgba(20,30,47,.94), rgba(8,14,24,.97))",
   boxShadow: "0 14px 38px rgba(0,0,0,.2)",
 };
 const field: React.CSSProperties = {
   width: "100%", minWidth: 0, padding: "11px 12px", borderRadius: 10,
-  border: "1px solid rgba(255,65,105,.28)", background: "rgba(8,7,12,.9)",
+  border: "1px solid rgba(214,177,94,.30)", background: "rgba(4,9,17,.92)",
   color: "#fff", fontSize: 14,
 };
 const action: React.CSSProperties = {
   borderRadius: 10, padding: "11px 14px",
-  border: "1px solid rgba(255,65,105,.35)",
-  background: "rgba(255,49,88,.13)", color: "#ffd6df",
+  border: "1px solid rgba(214,177,94,.38)",
+  background: "rgba(214,177,94,.12)", color: "#f1d58a",
   fontSize: 12, fontWeight: 800,
 };
 const money = (value: unknown, currency = "USD") => {
@@ -350,9 +350,9 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     <section id="mt5-autoclose" style={panel} aria-labelledby="mt5-title">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <div>
-          <div style={{ color: "#ff9aaa", fontSize: 10, fontWeight: 900, letterSpacing: 1.6 }}>METATRADER 5 · ACCOUNT LINK</div>
+          <div style={{ color: "#f1d58a", fontSize: 10, fontWeight: 900, letterSpacing: 1.6 }}>METATRADER 5 · ACCOUNT LINK</div>
           <h2 id="mt5-title" style={{ margin: "7px 0 4px", fontSize: 20, color: "#fff" }}>MT5 Auto Trading + Auto Close</h2>
-          <div style={{ color: "#a99aa1", fontSize: 12 }}>Hap BUY/SELL automatikisht ne XAUUSD dhe mbyll pozicionet BOT dhe MANUAL sipas objektivit te fitimit.</div>
+          <div style={{ color: "#9aa6b8", fontSize: 12 }}>Hap BUY/SELL automatikisht ne XAUUSD dhe mbyll pozicionet BOT dhe MANUAL sipas objektivit te fitimit.</div>
         </div>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 7, borderRadius: 20, padding: "7px 10px", background: connected ? "rgba(66,230,164,.09)" : "rgba(255,101,127,.08)", border: `1px solid ${connected ? "rgba(66,230,164,.25)" : "rgba(255,101,127,.22)"}`, color: connected ? "#42e6a4" : "#ff8196", fontSize: 11, fontWeight: 800 }}>
           <span style={{ width: 7, height: 7, borderRadius: 20, background: connected ? "#42e6a4" : "#ff647f" }} />
@@ -360,21 +360,21 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         </div>
       </div>
 
-      <div style={{ marginTop: 16, padding: 13, borderRadius: 12, border: "2px solid rgba(75,190,255,.62)", background: "linear-gradient(145deg, rgba(16,54,82,.48), rgba(0,0,0,.34))", boxShadow: "0 0 0 3px rgba(75,190,255,.08), 0 12px 30px rgba(0,0,0,.22)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 999, background: "rgba(75,190,255,.18)", border: "1px solid rgba(75,190,255,.45)", color: "#8edcff", fontSize: 10, fontWeight: 900, letterSpacing: 1 }}>MT5 LOGIN</span><span style={{ color: "#fff", fontSize: 15, fontWeight: 950, letterSpacing: .5 }}>CONNECT YOUR OWN MT5 ACCOUNT</span></div>
+      <div style={{ marginTop: 16, padding: 13, borderRadius: 12, border: "2px solid rgba(214,177,94,.58)", background: "linear-gradient(145deg, rgba(35,42,54,.78), rgba(8,14,24,.88))", boxShadow: "0 0 0 3px rgba(214,177,94,.08), 0 12px 30px rgba(0,0,0,.22)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 999, background: "rgba(214,177,94,.16)", border: "1px solid rgba(214,177,94,.42)", color: "#f1d58a", fontSize: 10, fontWeight: 900, letterSpacing: 1 }}>MT5 LOGIN</span><span style={{ color: "#fff", fontSize: 15, fontWeight: 950, letterSpacing: .5 }}>CONNECT YOUR OWN MT5 ACCOUNT</span></div>
         <div style={{ color: "#d1e4ef", fontSize: 12, lineHeight: 1.6, marginTop: 9 }}>
           Llogaria lidhet vetem me kodin tend te aksesit. Pranohen llogari MT5 DEMO dhe LIVE nga IC Markets dhe brokerat e tjere.
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9, marginTop: 11 }}>
-          <label style={{ color: "#d8cbd0", fontSize: 10, fontWeight: 800 }}>
+          <label style={{ color: "#d6dbe5", fontSize: 10, fontWeight: 800 }}>
             MT5 LOGIN ID
-            <input inputMode="numeric" autoComplete="off" value={mt5Login} onChange={(e) => setMt5Login(e.target.value)} placeholder="Account number" style={{ ...field, marginTop: 7, padding: "14px 13px", fontSize: 15, border: "1px solid rgba(100,190,235,.42)", background: "rgba(3,12,22,.95)" }} disabled={connectionBusy} />
+            <input inputMode="numeric" autoComplete="off" value={mt5Login} onChange={(e) => setMt5Login(e.target.value)} placeholder="Account number" style={{ ...field, marginTop: 7, padding: "14px 13px", fontSize: 15, border: "1px solid rgba(214,177,94,.40)", background: "rgba(4,9,17,.96)" }} disabled={connectionBusy} />
           </label>
-          <label style={{ color: "#d8cbd0", fontSize: 10, fontWeight: 800 }}>
+          <label style={{ color: "#d6dbe5", fontSize: 10, fontWeight: 800 }}>
             MT5 TRADING PASSWORD
             <input type="password" autoComplete="new-password" value={mt5Password} onChange={(e) => setMt5Password(e.target.value)} placeholder="Trading password" style={{ ...field, marginTop: 6 }} disabled={connectionBusy} />
           </label>
-          <label style={{ color: "#d8cbd0", fontSize: 10, fontWeight: 800 }}>
+          <label style={{ color: "#d6dbe5", fontSize: 10, fontWeight: 800 }}>
             BROKER SERVER
             <input autoComplete="off" value={mt5Server} onChange={(e) => setMt5Server(e.target.value)} placeholder="Emri ekzakt i serverit te brokerit" style={{ ...field, marginTop: 6 }} disabled={connectionBusy} />
           </label>
@@ -389,36 +389,36 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 9, marginTop: 16 }}>
-        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
-          <div style={{ color: "#a99aa1", fontSize: 10 }}>ACCOUNT</div>
+        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(214,177,94,.09)" }}>
+          <div style={{ color: "#9aa6b8", fontSize: 10 }}>ACCOUNT</div>
           <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800 }}>{account?.login ?? "—"}</div>
-          <div style={{ color: "#a99aa1", fontSize: 10, marginTop: 3 }}>{account?.server || "MT5 terminal"}</div>
+          <div style={{ color: "#9aa6b8", fontSize: 10, marginTop: 3 }}>{account?.server || "MT5 terminal"}</div>
         </div>
-        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
-          <div style={{ color: "#a99aa1", fontSize: 10 }}>BALANCE</div>
+        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(214,177,94,.09)" }}>
+          <div style={{ color: "#9aa6b8", fontSize: 10 }}>BALANCE</div>
           <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800 }}>{account ? money(account.balance, currency) : "—"}</div>
         </div>
-        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
-          <div style={{ color: "#a99aa1", fontSize: 10 }}>EQUITY</div>
+        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(214,177,94,.09)" }}>
+          <div style={{ color: "#9aa6b8", fontSize: 10 }}>EQUITY</div>
           <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800 }}>{account ? money(account.equity, currency) : "—"}</div>
         </div>
-        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
-          <div style={{ color: "#a99aa1", fontSize: 10 }}>OPEN P/L <span style={{ color: "#42e6a4", marginLeft: 5 }}>● LIVE 3s</span></div>
+        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(214,177,94,.09)" }}>
+          <div style={{ color: "#9aa6b8", fontSize: 10 }}>OPEN P/L <span style={{ color: "#42e6a4", marginLeft: 5 }}>● LIVE 3s</span></div>
           <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800, color: totalProfit >= 0 ? "#42e6a4" : "#ff647f" }}>{money(totalProfit, currency)}</div>
           {liveUpdatedAt ? <div style={{ color: "#82949a", fontSize: 9, marginTop: 4 }}>Updated {liveUpdatedAt}</div> : null}
         </div>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10, marginTop: 15 }}>
-        <label style={{ color: "#d8cbd0", fontSize: 11, fontWeight: 800 }}>
+        <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           PROFIT TARGET ({currency})
           <input type="number" min="0.01" max="1000000" step="0.01" value={target} onChange={(e) => setTarget(e.target.value)} style={{ ...field, marginTop: 7 }} disabled={enabled} />
         </label>
-        <label style={{ color: "#d8cbd0", fontSize: 11, fontWeight: 800 }}>
+        <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           LOT SIZE
           <input type="number" min="0.01" max="100" step="0.01" value={lotSize} onChange={(e) => setLotSize(e.target.value)} style={{ ...field, marginTop: 7 }} disabled={autoTrading} />
         </label>
-        <label style={{ color: "#d8cbd0", fontSize: 11, fontWeight: 800 }}>
+        <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           CLOSE MODE
           <select value={mode} onChange={(e) => setMode(e.target.value as "per_position" | "total")} style={{ ...field, marginTop: 7 }} disabled={enabled}>
             <option value="per_position">Per position</option>
@@ -429,10 +429,10 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
         <button type="button" onClick={() => void connect()} disabled={busy || connectionBusy} style={action}>{busy ? "CONNECTING..." : "CONNECT / REFRESH MT5"}</button>
-        <button type="button" onClick={() => void toggleAutoClose()} disabled={busy || connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: enabled ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: enabled ? "#ff9aaa" : "#42e6a4" }}>
+        <button type="button" onClick={() => void toggleAutoClose()} disabled={busy || connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: enabled ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: enabled ? "#f1d58a" : "#42e6a4" }}>
           {enabled ? "STOP AUTO CLOSE" : "START AUTO CLOSE"}
         </button>
-        <button type="button" onClick={() => void toggleAutoTrading()} disabled={busy || connectionBusy} style={{ ...action, background: autoTrading ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: autoTrading ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: autoTrading ? "#ff9aaa" : "#42e6a4" }}>
+        <button type="button" onClick={() => void toggleAutoTrading()} disabled={busy || connectionBusy} style={{ ...action, background: autoTrading ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: autoTrading ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: autoTrading ? "#f1d58a" : "#42e6a4" }}>
           {autoTrading ? "STOP AUTO TRADING" : "START AUTO TRADING"}
         </button>
       </div>
@@ -448,18 +448,18 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
           <div>
             <strong style={{ fontSize: 12 }}>ALL OPEN MT5 POSITIONS ({positions.length})</strong>
-            <div style={{ color: "#a99aa1", fontSize: 10, marginTop: 5 }}>
+            <div style={{ color: "#9aa6b8", fontSize: 10, marginTop: 5 }}>
               BOT: {botPositions.length} · MANUAL: {manualPositions.length}
             </div>
           </div>
           <span style={{ color: totalProfit >= 0 ? "#42e6a4" : "#ff647f", fontSize: 12, fontWeight: 800 }}>{money(totalProfit, currency)}</span>
         </div>
         {positions.length === 0 ? (
-          <div style={{ color: "#a99aa1", fontSize: 12, padding: "15px 4px" }}>Nuk ka pozicione te hapura ne MT5.</div>
+          <div style={{ color: "#9aa6b8", fontSize: 12, padding: "15px 4px" }}>Nuk ka pozicione te hapura ne MT5.</div>
         ) : (
           <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
             <table style={{ minWidth: 900, width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead><tr style={{ color: "#a99aa1", textAlign: "left" }}>
+              <thead><tr style={{ color: "#9aa6b8", textAlign: "left" }}>
                 {["SOURCE", "TICKET", "SYMBOL", "SIDE", "LOT", "ENTRY", "CURRENT", "SL", "TP", "P/L"].map((x) => <th key={x} style={{ padding: "9px 7px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>{x}</th>)}
               </tr></thead>
               <tbody>
@@ -484,11 +484,11 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
             </table>
           </div>
         )}
-        <div style={{ marginTop: 10, color: "#9b8991", fontSize: 10 }}>
+        <div style={{ marginTop: 10, color: "#8e9aab", fontSize: 10 }}>
           Auto Close monitoron dhe mund te mbylle pozicionet BOT dhe MANUAL. Ne 'Per position' objektivi zbatohet per secilin pozicion; ne 'All positions together' llogaritet fitimi i kombinuar.
         </div>
       </div>
-      <p style={{ margin: "14px 0 0", color: "#9b8991", fontSize: 10, lineHeight: 1.6 }}>
+      <p style={{ margin: "14px 0 0", color: "#8e9aab", fontSize: 10, lineHeight: 1.6 }}>
         Auto Trading dhe Auto Close punojne vetem kur kjo faqe eshte e hapur dhe aktive. Auto Trading hap vetem XAUUSD me lotin e zgjedhur ne llogari DEMO ose LIVE, nje pozicion ne here dhe maksimumi nje urdher per qiri M5.
       </p>
     </section>
