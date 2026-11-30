@@ -8,7 +8,7 @@ type MT5Account = {
 };
 type MT5Position = {
   ticket: number; magic: number; symbol: string; side: "BUY" | "SELL"; volume: number; comment?: string;
-  price_open: number; price_current: number; profit: number; swap: number; total_profit: number;
+  price_open: number; price_current: number; stop_loss: number; take_profit: number; profit: number; swap: number; total_profit: number;
 };
 type MonitorResponse = {
   success: boolean; account: MT5Account; positions: MT5Position[];
@@ -201,8 +201,10 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   };
 
   const currency = account?.currency || "USD";
-  const manualPositions = positions.filter((p) => String(p.comment || "").toUpperCase().startsWith("KELILELIBOT"));
-  const totalProfit = manualPositions.reduce((sum, p) => sum + Number(p.total_profit || 0), 0);
+  const botPositions = positions.filter((p) => String(p.comment || "").toUpperCase().startsWith("KELILELIBOT"));
+  const manualPositions = positions.filter((p) => !String(p.comment || "").toUpperCase().startsWith("KELILELIBOT"));
+  const totalProfit = positions.reduce((sum, p) => sum + Number(p.total_profit || 0), 0);
+  const botProfit = botPositions.reduce((sum, p) => sum + Number(p.total_profit || 0), 0);
 
   return (
     <section id="mt5-autoclose" style={panel} aria-labelledby="mt5-title">
@@ -275,32 +277,47 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
 
       <div style={{ marginTop: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-          <strong style={{ fontSize: 12 }}>KELILELIBOT OPEN POSITIONS ({manualPositions.length})</strong>
+          <div>
+            <strong style={{ fontSize: 12 }}>ALL OPEN MT5 POSITIONS ({positions.length})</strong>
+            <div style={{ color: "#a99aa1", fontSize: 10, marginTop: 5 }}>
+              BOT: {botPositions.length} · MANUAL: {manualPositions.length}
+            </div>
+          </div>
           <span style={{ color: totalProfit >= 0 ? "#42e6a4" : "#ff647f", fontSize: 12, fontWeight: 800 }}>{money(totalProfit, currency)}</span>
         </div>
-        {manualPositions.length === 0 ? (
-          <div style={{ color: "#a99aa1", fontSize: 12, padding: "15px 4px" }}>Nuk ka pozicione te hapura nga KeliLeliBot.</div>
+        {positions.length === 0 ? (
+          <div style={{ color: "#a99aa1", fontSize: 12, padding: "15px 4px" }}>Nuk ka pozicione te hapura ne MT5.</div>
         ) : (
           <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-            <table style={{ minWidth: 620, width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+            <table style={{ minWidth: 900, width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
               <thead><tr style={{ color: "#a99aa1", textAlign: "left" }}>
-                {["TICKET", "SYMBOL", "SIDE", "VOLUME", "OPEN PRICE", "P/L"].map((x) => <th key={x} style={{ padding: "9px 7px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>{x}</th>)}
+                {["SOURCE", "TICKET", "SYMBOL", "SIDE", "LOT", "ENTRY", "CURRENT", "SL", "TP", "P/L"].map((x) => <th key={x} style={{ padding: "9px 7px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>{x}</th>)}
               </tr></thead>
               <tbody>
-                {manualPositions.map((p) => (
-                  <tr key={p.ticket}>
-                    <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>#{p.ticket}</td>
-                    <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.symbol}</td>
-                    <td style={{ padding: "10px 7px", color: p.side === "BUY" ? "#42e6a4" : "#ff8196", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.side}</td>
-                    <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.volume}</td>
-                    <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.price_open}</td>
-                    <td style={{ padding: "10px 7px", color: p.total_profit >= 0 ? "#42e6a4" : "#ff647f", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{money(p.total_profit, currency)}</td>
-                  </tr>
-                ))}
+                {positions.map((p) => {
+                  const isBot = String(p.comment || "").toUpperCase().startsWith("KELILELIBOT");
+                  return (
+                    <tr key={p.ticket}>
+                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)", color: isBot ? "#69cfff" : "#d9c2ff", fontWeight: 900 }}>{isBot ? "BOT" : "MANUAL"}</td>
+                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>#{p.ticket}</td>
+                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.symbol}</td>
+                      <td style={{ padding: "10px 7px", color: p.side === "BUY" ? "#42e6a4" : "#ff8196", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.side}</td>
+                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.volume}</td>
+                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.price_open || "—"}</td>
+                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.price_current || "—"}</td>
+                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.stop_loss || "—"}</td>
+                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.take_profit || "—"}</td>
+                      <td style={{ padding: "10px 7px", color: p.total_profit >= 0 ? "#42e6a4" : "#ff647f", borderBottom: "1px solid rgba(255,255,255,.05)", fontWeight: 800 }}>{money(p.total_profit, currency)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
+        <div style={{ marginTop: 10, color: "#9b8991", fontSize: 10 }}>
+          Auto Close monitoron vetem pozicionet BOT. Pozicionet MANUAL shfaqen vetem per vezhgim.
+        </div>
       </div>
       <p style={{ margin: "14px 0 0", color: "#9b8991", fontSize: 10, lineHeight: 1.6 }}>
         Auto Trading dhe Auto Close punojne vetem kur kjo faqe eshte e hapur dhe aktive. Auto Trading hap vetem XAUUSD me lotin e zgjedhur ne llogari DEMO, nje pozicion ne here dhe maksimumi nje urdher per qiri M5.
