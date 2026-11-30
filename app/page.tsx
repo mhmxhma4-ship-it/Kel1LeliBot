@@ -633,23 +633,23 @@ const timeZones = [
 ];
 
 const C = {
-  bg: "#070b16",
-  panel: "rgba(16, 27, 49, 0.66)",
-  panel2: "rgba(22, 39, 67, 0.72)",
-  border: "rgba(255, 55, 95, 0.25)",
-  gold: "#ff3158",
-  gold2: "#ff9aaa",
-  text: "#edf7ff",
-  muted: "#91a8c2",
-  green: "#35e6a1",
-  red: "#ff6487",
+  bg: "#070b12",
+  panel: "rgba(15, 23, 38, 0.78)",
+  panel2: "rgba(24, 34, 52, 0.82)",
+  border: "rgba(214, 177, 94, 0.24)",
+  gold: "#d6b15e",
+  gold2: "#f1d58a",
+  text: "#f4f1e8",
+  muted: "#9aa6b8",
+  green: "#35d6a0",
+  red: "#ff657d",
 };
 
-const GOLD = "#ff3158";
-const GOLD_SOFT = "#ff9aaa";
+const GOLD = "#d6b15e";
+const GOLD_SOFT = "#f1d58a";
 
 const panel: React.CSSProperties = {
-  background: "linear-gradient(145deg, rgba(49, 15, 28, 0.78), rgba(22, 10, 19, 0.78))",
+  background: "linear-gradient(145deg, rgba(20, 29, 45, 0.92), rgba(9, 14, 24, 0.96))",
   border: `1px solid ${C.border}`,
   borderRadius: 16,
   padding: 16,
@@ -859,7 +859,7 @@ function MadaraLogo({ size = 58, gradientId = "kl-neon" }: { size?: number; grad
       aria-hidden="true"
       style={{
         flexShrink: 0,
-        filter: "drop-shadow(0 0 9px rgba(57,255,136,0.45))",
+        filter: "drop-shadow(0 0 9px rgba(214,177,94,0.45))",
       }}
     >
       <defs>
@@ -1235,7 +1235,7 @@ export default function Home() {
           position: "fixed",
           inset: 0,
           overflowY: "auto",
-          background: "#000",
+          background: "#070b12",
           color: C.text,
           fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
           direction: language === "ar" ? "rtl" : "ltr",
@@ -1262,8 +1262,8 @@ export default function Home() {
           >
             <defs>
               <linearGradient id="kl-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#39ff88" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#39ff88" stopOpacity="0" />
+                <stop offset="0%" stopColor="#d6b15e" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#d6b15e" stopOpacity="0" />
               </linearGradient>
             </defs>
 
@@ -1274,7 +1274,7 @@ export default function Home() {
                 x2="1200"
                 y1={y}
                 y2={y}
-                stroke="rgba(57,255,136,0.07)"
+                stroke="rgba(214,177,94,0.07)"
                 strokeWidth="1"
               />
             ))}
@@ -1282,7 +1282,7 @@ export default function Home() {
             <path d={CHART_AREA_D} fill="url(#kl-area)" />
 
             {CHART_CANDLES.map((c) => {
-              const color = c.up ? "#39ff88" : "#ff6577";
+              const color = c.up ? "#d6b15e" : "#ff6577";
               const top = Math.min(c.open, c.close);
               const height = Math.max(Math.abs(c.open - c.close), 3);
 
@@ -1312,7 +1312,7 @@ export default function Home() {
               className="kl-line"
               d={CHART_LINE_D}
               fill="none"
-              stroke="#7dffad"
+              stroke="#f1d58a"
               strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -1395,10 +1395,10 @@ export default function Home() {
               borderRadius: 22,
               padding: "34px 26px 26px",
               background:
-                "linear-gradient(155deg, rgba(13,29,53,0.94), rgba(7,13,27,0.96))",
-              border: "1px solid rgba(69,190,255,0.34)",
+                "linear-gradient(155deg, rgba(22,32,49,0.97), rgba(8,13,23,0.985))",
+              border: "1px solid rgba(214,177,94,0.42)",
               boxShadow:
-                "0 0 0 1px rgba(69,190,255,0.08), 0 24px 80px rgba(0,0,0,0.65), 0 0 55px rgba(34,145,255,0.14)",
+                "0 0 0 1px rgba(214,177,94,0.10), 0 24px 80px rgba(0,0,0,0.68), 0 0 58px rgba(214,177,94,0.12)",
               backdropFilter: "blur(14px)",
               WebkitBackdropFilter: "blur(14px)",
               position: "relative",
@@ -1413,7 +1413,7 @@ export default function Home() {
                 left: 24,
                 right: 24,
                 height: 2,
-                background: "linear-gradient(90deg, transparent, #48cfff, #8a7dff, transparent)",
+                background: "linear-gradient(90deg, transparent, #d6b15e, #fff0bd, #d6b15e, transparent)",
               }}
             />
 
@@ -1496,9 +1496,9 @@ export default function Home() {
                   padding: "14px 15px",
                   borderRadius: 12,
                   border: `1px solid ${
-                    accessError ? "rgba(255,101,119,0.65)" : "rgba(69,190,255,0.30)"
+                    accessError ? "rgba(255,101,119,0.65)" : "rgba(214,177,94,0.30)"
                   }`,
-                  background: "rgba(3,10,22,0.72)",
+                  background: "rgba(4,9,17,0.88)",
                   color: C.text,
                   fontSize: 15,
                   letterSpacing: 1,
@@ -1521,7 +1521,7 @@ export default function Home() {
                   type="checkbox"
                   checked={rememberLogin}
                   onChange={(event) => setRememberLogin(event.target.checked)}
-                  style={{ accentColor: "#39ff88", width: 16, height: 16 }}
+                  style={{ accentColor: "#d6b15e", width: 16, height: 16 }}
                 />
                 {t("rememberMe")}
               </label>
@@ -1551,15 +1551,15 @@ export default function Home() {
                   marginTop: 8,
                   padding: "14px 16px",
                   borderRadius: 12,
-                  border: "1px solid rgba(104,211,255,0.75)",
-                  background: "linear-gradient(135deg, #8ce7ff, #398dff)",
-                  color: "#04101e",
+                  border: "1px solid rgba(241,213,138,0.78)",
+                  background: "linear-gradient(135deg, #f3dfa8, #c49a45)",
+                  color: "#17130a",
                   fontSize: 14,
                   fontWeight: 900,
                   letterSpacing: 1.4,
                   cursor: accessLoading ? "wait" : "pointer",
                   opacity: accessLoading || accessCode.trim() === "" ? 0.6 : 1,
-                  boxShadow: "0 0 26px rgba(49,160,255,0.30)",
+                  boxShadow: "0 8px 28px rgba(196,154,69,0.24), 0 0 26px rgba(214,177,94,0.16)",
                 }}
               >
                 {accessLoading ? t("verifying") : t("enter")}
@@ -1572,7 +1572,7 @@ export default function Home() {
                 textAlign: "center",
                 fontSize: 10,
                 letterSpacing: 2,
-                color: "#5d6b62",
+                color: "#8f99a8",
               }}
             >
               <span style={{ color: GOLD }}>KL</span> · XAU/USD
@@ -1601,16 +1601,16 @@ export default function Home() {
             position: absolute;
             inset: 0;
             background:
-              radial-gradient(ellipse at 50% 38%, rgba(57, 255, 136, 0.16), transparent 55%),
-              radial-gradient(ellipse at 85% 100%, rgba(212, 175, 55, 0.1), transparent 50%);
+              radial-gradient(ellipse at 50% 38%, rgba(214, 177, 94, 0.16), transparent 55%),
+              radial-gradient(ellipse at 85% 100%, rgba(214, 177, 94, 0.1), transparent 50%);
           }
 
           .kl-grid {
             position: absolute;
             inset: 0;
             background-image:
-              linear-gradient(rgba(57, 255, 136, 0.045) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(57, 255, 136, 0.045) 1px, transparent 1px);
+              linear-gradient(rgba(214, 177, 94, 0.045) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(214, 177, 94, 0.045) 1px, transparent 1px);
             background-size: 52px 52px;
           }
 
@@ -1625,14 +1625,14 @@ export default function Home() {
             left: 0;
             right: 0;
             height: 140px;
-            background: linear-gradient(180deg, transparent, rgba(57, 255, 136, 0.07), transparent);
+            background: linear-gradient(180deg, transparent, rgba(214, 177, 94, 0.07), transparent);
             animation: klScan 7s linear infinite;
           }
 
           .kl-line {
             stroke-dasharray: 1;
             stroke-dashoffset: 1;
-            filter: drop-shadow(0 0 8px rgba(57, 255, 136, 0.9));
+            filter: drop-shadow(0 0 8px rgba(214, 177, 94, 0.9));
             animation: klDraw 4.5s ease-out forwards;
           }
 
@@ -1646,8 +1646,8 @@ export default function Home() {
           }
 
           .kl-input:focus {
-            border-color: rgba(57, 255, 136, 0.85) !important;
-            box-shadow: 0 0 0 3px rgba(57, 255, 136, 0.14), 0 0 22px rgba(57, 255, 136, 0.18);
+            border-color: rgba(214, 177, 94, 0.85) !important;
+            box-shadow: 0 0 0 3px rgba(214, 177, 94, 0.14), 0 0 22px rgba(214, 177, 94, 0.18);
           }
 
           .kl-enter:not(:disabled):hover {
@@ -1886,7 +1886,7 @@ export default function Home() {
       style={{
         minHeight: "100vh",
         background:
-          "radial-gradient(ellipse at 12% 0%, rgba(255, 35, 78, 0.18), transparent 34%), radial-gradient(ellipse at 88% 18%, rgba(190, 20, 65, 0.16), transparent 32%), linear-gradient(160deg, #10070d 0%, #1b0a12 52%, #0b070b 100%)",
+          "radial-gradient(ellipse at 12% 0%, rgba(214, 177, 94, 0.13), transparent 34%), radial-gradient(ellipse at 88% 18%, rgba(66, 104, 150, 0.13), transparent 32%), linear-gradient(160deg, #070b12 0%, #101a2a 52%, #060910 100%)",
         color: C.text,
         padding: "14px 12px 24px",
         fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
@@ -2986,7 +2986,7 @@ export default function Home() {
         }
 
         ::selection {
-          background: rgba(212, 175, 55, 0.28);
+          background: rgba(214, 177, 94, 0.28);
           color: #fff;
         }
       `}</style>
