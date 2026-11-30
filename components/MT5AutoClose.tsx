@@ -235,7 +235,6 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       setLastCheck(new Date().toLocaleTimeString());
       setMessage(data.message || "MT5 u lidh me sukses.");
     } catch (error) {
-      setConnected(false);
       setMessage(error instanceof Error ? error.message : "Lidhja me MT5 deshtoi.");
     } finally {
       setConnectionBusy(false);
@@ -389,11 +388,11 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
-        <button type="button" onClick={() => void connect()} disabled={busy} style={action}>{busy ? "CONNECTING..." : "CONNECT / REFRESH MT5"}</button>
-        <button type="button" onClick={() => void toggleAutoClose()} disabled={busy || (!connected && !enabled)} style={{ ...action, background: enabled ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: enabled ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: enabled ? "#ff9aaa" : "#42e6a4" }}>
+        <button type="button" onClick={() => void connect()} disabled={busy || connectionBusy} style={action}>{busy ? "CONNECTING..." : "CONNECT / REFRESH MT5"}</button>
+        <button type="button" onClick={() => void toggleAutoClose()} disabled={busy || connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: enabled ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: enabled ? "#ff9aaa" : "#42e6a4" }}>
           {enabled ? "STOP AUTO CLOSE" : "START AUTO CLOSE"}
         </button>
-        <button type="button" onClick={() => void toggleAutoTrading()} disabled={busy} style={{ ...action, background: autoTrading ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: autoTrading ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: autoTrading ? "#ff9aaa" : "#42e6a4" }}>
+        <button type="button" onClick={() => void toggleAutoTrading()} disabled={busy || connectionBusy} style={{ ...action, background: autoTrading ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: autoTrading ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: autoTrading ? "#ff9aaa" : "#42e6a4" }}>
           {autoTrading ? "STOP AUTO TRADING" : "START AUTO TRADING"}
         </button>
       </div>
