@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     if (!isDemo(snapshot)) {
       return error("Siguria aktive: ky bot lejon vetem llogari DEMO.", 403);
     }
-    return NextResponse.json(accountPayload(snapshot));
+    return NextResponse.json({ ...accountPayload(snapshot), mt5Login: connection.mt5_login, mt5Server: connection.mt5_server });
   } catch (e) {
     return error(e instanceof Error ? e.message : "Nuk u lexua lidhja MT5.", 503);
   }
@@ -132,6 +132,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ...accountPayload(snapshot),
+      mt5Login: loginText,
+      mt5Server: server,
       message: "MT5 u lidh me sukses. Kjo llogari eshte e vecuar per kodin tend te aksesit.",
     });
   } catch (e) {
