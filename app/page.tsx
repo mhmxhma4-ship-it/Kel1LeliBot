@@ -1901,9 +1901,12 @@ export default function Home() {
             alignItems: "center",
             gap: 12,
             marginBottom: 22,
+            flexWrap: "wrap",
+            position: "relative",
+            zIndex: 10001,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
             <MadaraLogo size={58} gradientId="kl-neon" />
 
             <div>
@@ -1941,6 +1944,7 @@ export default function Home() {
             </button>
 
             <button
+            type="button"
             aria-label={menuOpen ? t("done") : t("menu")}
             title={t("menu")}
             onClick={() => setMenuOpen((value) => !value)}
@@ -2054,6 +2058,15 @@ export default function Home() {
               marginBottom: 20,
               padding: 18,
               animation: "fadeIn 160ms ease-out",
+              position: "fixed",
+              top: "max(68px, env(safe-area-inset-top))",
+              right: 12,
+              zIndex: 10000,
+              width: "min(440px, calc(100vw - 24px))",
+              maxHeight: "calc(100dvh - 84px)",
+              overflowY: "auto",
+              boxShadow: "0 18px 60px rgba(0,0,0,0.72)",
+              border: `1px solid ${C.border}`,
             }}
           >
             <div
