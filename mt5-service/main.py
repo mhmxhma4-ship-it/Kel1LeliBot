@@ -224,8 +224,11 @@ def mt5_account_payload(account):
 def mt5_positions(authorization: str | None = Header(default=None)):
     authorize(authorization)
     with MT5_LOCK:
-        account = connect_mt5()
+        connect_mt5()
+        account = mt5.account_info()
         try:
+            if account is None:
+                raise HTTPException(status_code=503, detail="Nuk u lexua llogaria MT5")
             raw_positions = mt5.positions_get()
             if raw_positions is None:
                 raise HTTPException(status_code=503, detail=f"MT5 positions_get deshtoi: {mt5.last_error()}")
@@ -258,8 +261,11 @@ def mt5_close_position(ticket: int, authorization: str | None = Header(default=N
         raise HTTPException(status_code=400, detail="Ticket i pavlefshem")
 
     with MT5_LOCK:
-        account = connect_mt5()
+        connect_mt5()
+        account = mt5.account_info()
         try:
+            if account is None:
+                raise HTTPException(status_code=503, detail="Nuk u lexua llogaria MT5")
             terminal = mt5.terminal_info()
             if not account.trade_allowed or (terminal is not None and not terminal.trade_allowed):
                 raise HTTPException(status_code=403, detail="Trading nuk lejohet ne terminalin MT5")
