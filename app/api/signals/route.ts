@@ -474,7 +474,7 @@ export async function GET(request: NextRequest) {
 
     const rawLatestCandleAt = m5Candles[m5Candles.length - 1].datetime;
     // Normalize provider timestamps without an offset to explicit UTC ISO.
-    const latestCandleAt = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(rawLatestCandleAt)
+    const latestCandleAt = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(rawLatestCandleAt)
       ? new Date(rawLatestCandleAt).toISOString()
       : new Date(rawLatestCandleAt.replace(" ", "T") + "Z").toISOString();
 
