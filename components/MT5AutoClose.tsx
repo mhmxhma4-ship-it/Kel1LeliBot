@@ -212,6 +212,55 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     setEnabled(false);
     await checkMT5(false);
   };
+
+  const connectAccount = async () => {
+    setConnectionBusy(true);
+    setEnabled(false);
+    setAutoTrading(false);
+    try {
+      const response = await fetch("/api/mt5/connect", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login: mt5Login, password: mt5Password, server: mt5Server }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success || !data.connected) {
+        throw new Error(data.error || "Lidhja me MT5 deshtoi.");
+      }
+      setAccount(data.account || null);
+      setPositions(Array.isArray(data.positions) ? data.positions : []);
+      setConnected(true);
+      setMt5Password("");
+      setLastCheck(new Date().toLocaleTimeString());
+      setMessage(data.message || "MT5 u lidh me sukses.");
+    } catch (error) {
+      setConnected(false);
+      setMessage(error instanceof Error ? error.message : "Lidhja me MT5 deshtoi.");
+    } finally {
+      setConnectionBusy(false);
+    }
+  };
+
+  const disconnectAccount = async () => {
+    setConnectionBusy(true);
+    setEnabled(false);
+    setAutoTrading(false);
+    try {
+      const response = await fetch("/api/mt5/connect", { method: "DELETE", cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "Shkeputja deshtoi.");
+      setConnected(false);
+      setAccount(null);
+      setPositions([]);
+      setMessage(data.message || "MT5 u shkeput.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Shkeputja e MT5 deshtoi.");
+    } finally {
+      setConnectionBusy(false);
+    }
+  };
+
   const toggleAutoTrading = async () => {
     if (autoTrading) {
       setAutoTrading(false);
