@@ -302,158 +302,37 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
   }
 
   function signalAt(index: number): TradeSignal {
-    if (
-      !Number.isInteger(index) ||
-      index < 205 ||
-      index >= candles.length
-    ) {
+    if (!Number.isInteger(index) || index < 205 || index >= candles.length) {
       return "WAIT";
     }
 
     const candle = candles[index];
     const previousCandle = candles[index - 1];
-
     const ema9 = ema9Series[index];
     const ema21 = ema21Series[index];
     const ema50 = ema50Series[index];
-    const ema200 = ema200Series[index];
-    const previousEma200 = ema200Series[index - 5];
-    const rsi = rsiSeries[index];
-    const previousRsi = rsiSeries[index - 1];
     const atr = atrSeries[index];
-    const macd = macdSeries[index];
-    const macdSignal = macdSignalSeries[index];
-    const averageRange = getAverageRange(index, 20);
 
-    if (
-      ema9 === null ||
-      ema21 === null ||
-      ema50 === null ||
-      ema200 === null ||
-      previousEma200 === null ||
-      rsi === null ||
-      previousRsi === null ||
-      atr === null ||
-      macd === null ||
-      macdSignal === null ||
-      averageRange === null ||
-      atr <= 0
-    ) {
+    if (ema9 === null || ema21 === null || ema50 === null || atr === null || atr <= 0) {
       return "WAIT";
     }
 
-    const range = candle.high - candle.low;
-    if (range <= 0) return "WAIT";
+    // M5 uses a simple momentum vote. RSI, MACD, breakout and candle-shape
+    // filters are intentionally not entry blockers.
+    const buyVotes = [
+      ema9 > ema21,
+      candle.close > ema50,
+      candle.close > previousCandle.close,
+    ].filter(Boolean).length;
 
-    if (Math.abs(candle.close - ema21) > atr * 3.5) {
-      return "WAIT";
-    }
+    const sellVotes = [
+      ema9 < ema21,
+      candle.close < ema50,
+      candle.close < previousCandle.close,
+    ].filter(Boolean).length;
 
-    if (
-      atr / candle.close < 0.00002 ||
-      range < averageRange * 0.10 ||
-      range > atr * 5
-    ) {
-      return "WAIT";
-    }
-
-    const closeLocation = (candle.close - candle.low) / range;
-
-    const bullishCandle =
-      candle.close > candle.open &&
-      candle.close > previousCandle.close &&
-      closeLocation >= 0.50;
-
-    const bearishCandle =
-      candle.close < candle.open &&
-      candle.close < previousCandle.close &&
-      closeLocation <= 0.50;
-
-    const bullishTrend =
-      candle.close > ema200 &&
-      ema21 > ema50;
-
-    const bearishTrend =
-      candle.close < ema200 &&
-      ema21 < ema50;
-
-    const histogram = macd - macdSignal;
-
-    const lookback = 6;
-    let previousHigh = -Infinity;
-    let previousLow = Infinity;
-
-    for (let i = index - lookback; i < index; i++) {
-      previousHigh = Math.max(previousHigh, candles[i].high);
-      previousLow = Math.min(previousLow, candles[i].low);
-    }
-
-    const bullishBreakout = candle.close > previousHigh;
-    const bearishBreakout = candle.close < previousLow;
-
-    const bullishPullback =
-      ema9 > ema21 &&
-      previousCandle.close <= ema9 &&
-      candle.close > ema9;
-
-    const bearishPullback =
-      ema9 < ema21 &&
-      previousCandle.close >= ema9 &&
-      candle.close < ema9;
-
-    const bullishMomentum = bullishBreakout || bullishPullback;
-    const bearishMomentum = bearishBreakout || bearishPullback;
-
-    let buyScore = 0;
-    let sellScore = 0;
-
-    if (ema9 > ema21) buyScore += 15;
-    if (ema9 < ema21) sellScore += 15;
-
-    if (bullishTrend) buyScore += 20;
-    if (bearishTrend) sellScore += 20;
-
-    if (rsi >= 44 && rsi <= 76 && rsi >= previousRsi) {
-      buyScore += 15;
-    }
-
-    if (rsi >= 24 && rsi <= 56 && rsi <= previousRsi) {
-      sellScore += 15;
-    }
-
-    if (macd > macdSignal && histogram > 0) {
-      buyScore += 15;
-    }
-
-    if (macd < macdSignal && histogram < 0) {
-      sellScore += 15;
-    }
-
-    if (bullishCandle) buyScore += 15;
-    if (bearishCandle) sellScore += 15;
-
-    if (bullishMomentum) buyScore += 15;
-    if (bearishMomentum) sellScore += 15;
-
-    const minimumScore = 45;
-
-    if (
-      buyScore >= minimumScore &&
-      buyScore > sellScore &&
-      ema9 > ema21 &&
-      candle.close > ema50
-    ) {
-      return "BUY";
-    }
-
-    if (
-      sellScore >= minimumScore &&
-      sellScore > buyScore &&
-      ema9 < ema21 &&
-      candle.close < ema50
-    ) {
-      return "SELL";
-    }
+    if (buyVotes >= 2 && buyVotes > sellVotes) return "BUY";
+    if (sellVotes >= 2 && sellVotes > buyVotes) return "SELL";
 
     return "WAIT";
   }
@@ -470,107 +349,27 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
   const signal = signalAt(lastIndex);
 
   let confidence = 0;
-  let reason =
-    "WAIT: Piket ose konfirmimet nuk jane te mjaftueshme per sinjal.";
+  let reason = "WAIT: Tregu nuk ka ende drejtim te qarte ne M5.";
 
   if (signal !== "WAIT") {
     const previousCandle = candles[lastIndex - 1];
     const ema50 = ema50Series[lastIndex];
-    const previousEma200 = ema200Series[lastIndex - 5];
-    const previousRsi = rsiSeries[lastIndex - 1];
-    const macd = macdSeries[lastIndex];
-    const macdSignal = macdSignalSeries[lastIndex];
 
-    let score = 0;
+    const votes = signal === "BUY"
+      ? [
+          ema9 !== null && ema21 !== null && ema9 > ema21,
+          ema50 !== null && lastCandle.close > ema50,
+          lastCandle.close > previousCandle.close,
+        ]
+      : [
+          ema9 !== null && ema21 !== null && ema9 < ema21,
+          ema50 !== null && lastCandle.close < ema50,
+          lastCandle.close < previousCandle.close,
+        ];
 
-    if (
-      ema9 !== null &&
-      ema21 !== null &&
-      (signal === "BUY" ? ema9 > ema21 : ema9 < ema21)
-    ) {
-      score += 15;
-    }
-
-    if (
-      ema200 !== null &&
-      previousEma200 !== null &&
-      ema50 !== null &&
-      ema21 !== null &&
-      (signal === "BUY"
-        ? lastCandle.close > ema200 &&
-          ema21 > ema50
-        : lastCandle.close < ema200 &&
-          ema21 < ema50)
-    ) {
-      score += 20;
-    }
-
-    if (
-      rsi !== null &&
-      previousRsi !== null &&
-      (signal === "BUY"
-        ? rsi >= 44 && rsi <= 76 && rsi >= previousRsi
-        : rsi >= 24 && rsi <= 56 && rsi <= previousRsi)
-    ) {
-      score += 15;
-    }
-
-    if (
-      macd !== null &&
-      macdSignal !== null &&
-      (signal === "BUY" ? macd > macdSignal : macd < macdSignal)
-    ) {
-      score += 15;
-    }
-
-    const range = lastCandle.high - lastCandle.low;
-    const closeLocation =
-      range > 0 ? (lastCandle.close - lastCandle.low) / range : 0.5;
-
-    if (
-      signal === "BUY"
-        ? lastCandle.close > lastCandle.open &&
-          lastCandle.close > previousCandle.close &&
-          closeLocation >= 0.50
-        : lastCandle.close < lastCandle.open &&
-          lastCandle.close < previousCandle.close &&
-          closeLocation <= 0.50
-    ) {
-      score += 15;
-    }
-
-    let previousHigh = -Infinity;
-    let previousLow = Infinity;
-
-    for (let i = lastIndex - 8; i < lastIndex; i++) {
-      previousHigh = Math.max(previousHigh, candles[i].high);
-      previousLow = Math.min(previousLow, candles[i].low);
-    }
-
-    if (
-      signal === "BUY"
-        ? lastCandle.close > previousHigh ||
-          (ema9 !== null &&
-            ema21 !== null &&
-            ema9 > ema21 &&
-            previousCandle.close <= ema9 &&
-            lastCandle.close > ema9)
-        : lastCandle.close < previousLow ||
-          (ema9 !== null &&
-            ema21 !== null &&
-            ema9 < ema21 &&
-            previousCandle.close >= ema9 &&
-            lastCandle.close < ema9)
-    ) {
-      score += 15;
-    }
-
-    confidence = score;
-
+    confidence = 50 + votes.filter(Boolean).length * 10;
     reason =
-      `${signal}: Sinjali kaloi pragun e strategjise. ` +
-      `Piket e konfirmimit: ${confidence}/100. ` +
-      `Piket nuk jane probabilitet fitimi.`;
+      `${signal}: Sinjal M5 me ${votes.filter(Boolean).length}/3 konfirmime te thjeshta momentum. Filtrat RSI, MACD dhe breakout nuk e bllokojne hyrjen.`;
   }
 
   // Hyrja merret nga mbyllja e qiririt te fundit.
