@@ -102,17 +102,28 @@ function getTrend(
 ): "BULLISH" | "BEARISH" | "NEUTRAL" {
   const higher = [results.H4, results.H1];
 
-  const bullish = higher.filter(
-    (item) => item.signal === "BUY"
-  ).length;
+  const bullish = higher.every(
+    (item) =>
+      item.price !== null &&
+      item.ema9 !== null &&
+      item.ema21 !== null &&
+      item.ema200 !== null &&
+      item.price > item.ema200 &&
+      item.ema9 > item.ema21
+  );
 
-  const bearish = higher.filter(
-    (item) => item.signal === "SELL"
-  ).length;
+  const bearish = higher.every(
+    (item) =>
+      item.price !== null &&
+      item.ema9 !== null &&
+      item.ema21 !== null &&
+      item.ema200 !== null &&
+      item.price < item.ema200 &&
+      item.ema9 < item.ema21
+  );
 
-  if (bullish === 2) return "BULLISH";
-  if (bearish === 2) return "BEARISH";
-
+  if (bullish) return "BULLISH";
+  if (bearish) return "BEARISH";
   return "NEUTRAL";
 }
 
@@ -163,14 +174,30 @@ export function analyzeMultiTimeframe(
   let confidence = 0;
 
   if (validResults.length === 4) {
+    const m15Bullish =
+      timeframes.M15.price !== null &&
+      timeframes.M15.ema9 !== null &&
+      timeframes.M15.ema21 !== null &&
+      timeframes.M15.ema200 !== null &&
+      timeframes.M15.price > timeframes.M15.ema200 &&
+      timeframes.M15.ema9 > timeframes.M15.ema21;
+
+    const m15Bearish =
+      timeframes.M15.price !== null &&
+      timeframes.M15.ema9 !== null &&
+      timeframes.M15.ema21 !== null &&
+      timeframes.M15.ema200 !== null &&
+      timeframes.M15.price < timeframes.M15.ema200 &&
+      timeframes.M15.ema9 < timeframes.M15.ema21;
+
     const bullishConfirmed =
       trend === "BULLISH" &&
-      timeframes.M15.signal === "BUY" &&
+      m15Bullish &&
       timeframes.M5.signal === "BUY";
 
     const bearishConfirmed =
       trend === "BEARISH" &&
-      timeframes.M15.signal === "SELL" &&
+      m15Bearish &&
       timeframes.M5.signal === "SELL";
 
     if (bullishConfirmed) {
@@ -189,16 +216,15 @@ export function analyzeMultiTimeframe(
   }
 
   if (signal !== "WAIT") {
-    const matching = validResults.filter(
-      (item) => item.signal === signal
-    );
+    const entryConfidence = timeframes.M5.confidence;
+    const trendBonus =
+      (timeframes.M15.price !== null ? 5 : 0) +
+      (timeframes.H1.price !== null ? 5 : 0) +
+      (timeframes.H4.price !== null ? 5 : 0);
 
-    confidence = Math.round(
-      matching.reduce(
-        (total, item) => total + item.confidence,
-        0
-      ) / matching.length
-    );
+    confidence = Math.min(100, entryConfidence + trendBonus);
+    confirmations.push("M15 direction confirmed by EMA trend");
+    confirmations.push("H1 and H4 higher-timeframe trend aligned");
   } else {
     warnings.push(
       "Nuk ka konfirmim te plote nga H4, H1, M15 dhe M5."
