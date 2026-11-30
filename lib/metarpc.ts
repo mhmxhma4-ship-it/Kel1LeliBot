@@ -68,7 +68,7 @@ export function normalizePositions(raw: any): any[] {
 export async function getMetaRpcSnapshot() {
   const [account, orders] = await Promise.all([
     metaRpc("/AccountSummary"),
-    metaRpc("/OpenedOrders"),
+    metaRpc("/OpenedOrders", { inputSortMode: "Bmt5OpenedOrderSortByOrderTicketIdDesc" }),
   ]);
   return {
     account: {
