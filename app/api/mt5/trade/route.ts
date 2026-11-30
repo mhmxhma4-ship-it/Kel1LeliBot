@@ -6,7 +6,6 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const SYMBOL = "XAUUSD";
-const VOLUME = 0.01;
 const BOT_COMMENT = "KELILELIBOT";
 const BOT_MAGIC = 7312026;
 
@@ -61,6 +60,7 @@ export async function POST(request: NextRequest) {
   const confidence = Number(body?.confidence);
   const stopLossInput = Number(body?.stopLoss);
   const takeProfitInput = Number(body?.takeProfit);
+  const volume = Number(body?.volume);
 
   if (signal !== "BUY" && signal !== "SELL") {
     return fail("Nuk ka sinjal BUY/SELL per ekzekutim.");
@@ -74,6 +74,9 @@ export async function POST(request: NextRequest) {
   }
   if (!Number.isFinite(stopLossInput) || !Number.isFinite(takeProfitInput) || stopLossInput <= 0 || takeProfitInput <= 0) {
     return fail("Sinjali nuk ka Stop Loss dhe Take Profit valide.");
+  }
+  if (!Number.isFinite(volume) || volume < 0.01 || volume > 100) {
+    return fail("Lot Size duhet te jete nga 0.01 deri ne 100.");
   }
 
   try {
@@ -113,9 +116,9 @@ export async function POST(request: NextRequest) {
     const minVolume = Number(symbolInfo.volumeMin ?? 0.01);
     const maxVolume = Number(symbolInfo.volumeMax ?? 100);
     const volumeStep = Number(symbolInfo.volumeStep ?? 0.01);
-    if (VOLUME < minVolume || VOLUME > maxVolume || volumeStep <= 0 ||
-        Math.abs((VOLUME - minVolume) / volumeStep - Math.round((VOLUME - minVolume) / volumeStep)) > 0.000001) {
-      return fail(`Loti 0.01 nuk lejohet per XAUUSD. Minimumi: ${minVolume}, hapi: ${volumeStep}.`, 409);
+    if (volume < minVolume || volume > maxVolume || volumeStep <= 0 ||
+        Math.abs((volume - minVolume) / volumeStep - Math.round((volume - minVolume) / volumeStep)) > 0.000001) {
+      return fail(`Loti ${volume} nuk lejohet per XAUUSD. Minimumi: ${minVolume}, maksimumi: ${maxVolume}, hapi: ${volumeStep}.`, 409);
     }
 
     const bid = Number(symbolInfo.bid);
@@ -151,7 +154,7 @@ export async function POST(request: NextRequest) {
     const result = await metaRpc("/OrderSend", {
       symbol: SYMBOL,
       operation: signal === "BUY" ? "Tmt5OrderTypeBuy" : "Tmt5OrderTypeSell",
-      volume: VOLUME,
+      volume,
       slippage: 20,
       stopLoss,
       takeProfit,
@@ -168,10 +171,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       placed: true,
-      message: `${signal} XAUUSD u hap ne DEMO me 0.01 lot. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
+      message: `${signal} XAUUSD u hap ne DEMO me ${volume} lot. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
       ticket: result?.order ?? null,
       deal: result?.deal ?? null,
-      volume: Number(result?.volume ?? VOLUME),
+      volume: Number(result?.volume ?? volume),
       price: Number(result?.price ?? 0),
       stopLoss,
       takeProfit,
