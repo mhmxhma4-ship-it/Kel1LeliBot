@@ -49,17 +49,21 @@ export async function connectMetaRpcAccount(input: {
       user: input.login,
       password: input.password,
       mtClusterName: input.server,
-      timeoutSeconds: 35,
+      timeoutSeconds: 50,
       name: input.name,
       expiration: 0,
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(42000),
+    signal: AbortSignal.timeout(55000),
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.error || !payload?.data?.terminalInstanceGuid) {
-    const message = payload?.error?.errorMessage || payload?.error?.message ||
-      payload?.message || `MetaRPC ConnectEx deshtoi (HTTP ${response.status}).`;
+    const message = payload?.error?.errorMessage ||
+      payload?.error?.mqlErrorDescription ||
+      payload?.error?.message ||
+      payload?.message ||
+      (typeof payload?.error === "string" ? payload.error : "") ||
+      `MetaRPC ConnectEx deshtoi (HTTP ${response.status}).`;
     throw new Error(String(message));
   }
   return String(payload.data.terminalInstanceGuid);
