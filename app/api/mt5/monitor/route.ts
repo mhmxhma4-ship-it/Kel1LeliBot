@@ -24,15 +24,14 @@ export async function POST(request: NextRequest) {
 
   try {
     let snapshot = await getMetaRpcSnapshot();
-    // Mbyllim vetem pozicionet e hapura nga KeliLeliBot, te identifikuara nga comment.
-    const botPositions = snapshot.positions.filter((p: any) =>
-      p.comment.toUpperCase().startsWith("KELILELIBOT")
-    );
+    // Auto Close zbatohet per cdo pozicion te hapur ne llogari: BOT dhe MANUAL.
+    // Ne modalitetin total, objektivi llogaritet mbi P/L e kombinuar te te gjitha pozicioneve.
+    const allOpenPositions = snapshot.positions;
     const pnl = (p: any) => Number(p.total_profit ?? (p.profit + p.swap));
-    const totalBotProfit = botPositions.reduce((sum: number, p: any) => sum + pnl(p), 0);
+    const totalOpenProfit = allOpenPositions.reduce((sum: number, p: any) => sum + pnl(p), 0);
     const toClose = !enabled ? [] : mode === "total"
-      ? totalBotProfit >= targetProfit ? botPositions : []
-      : botPositions.filter((p: any) => pnl(p) >= targetProfit);
+      ? totalOpenProfit >= targetProfit ? allOpenPositions : []
+      : allOpenPositions.filter((p: any) => pnl(p) >= targetProfit);
 
     const closed: Array<{ ticket: number; symbol: string; profit: number }> = [];
     for (const position of toClose) {
