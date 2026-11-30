@@ -41,7 +41,15 @@ const money = (value: unknown, currency = "USD") => {
   }).format(n);
 };
 
-export default function MT5AutoClose() {
+type SignalInput = {
+  signal?: string;
+  latestCandleAt?: string;
+  confidence?: number;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+};
+
+export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }) {
   const [account, setAccount] = useState<MT5Account | null>(null);
   const [positions, setPositions] = useState<MT5Position[]>([]);
   const [connected, setConnected] = useState(false);
@@ -49,9 +57,13 @@ export default function MT5AutoClose() {
   const [target, setTarget] = useState("10");
   const [mode, setMode] = useState<"per_position" | "total">("per_position");
   const [busy, setBusy] = useState(false);
+  const [autoTrading, setAutoTrading] = useState(false);
+  const [tradeMessage, setTradeMessage] = useState("Auto Trading eshte i ndalur.");
   const [message, setMessage] = useState("Lidhja MetaRPC kontrollon llogarine MT5 dhe pozicionet e KeliLeliBot.");
   const [lastCheck, setLastCheck] = useState("");
   const busyRef = useRef(false);
+  const tradeBusyRef = useRef(false);
+  const lastTradeCandleRef = useRef("");
 
   const checkMT5 = useCallback(async (autoClose: boolean): Promise<boolean> => {
     if (busyRef.current) return false;
@@ -86,6 +98,49 @@ export default function MT5AutoClose() {
     }
   }, [target, mode]);
 
+  const executeCurrentSignal = useCallback(async () => {
+    const direction = String(signal?.signal ?? "").toUpperCase();
+    const candle = String(signal?.latestCandleAt ?? "");
+    if (!autoTrading || document.visibilityState !== "visible" ||
+        (direction !== "BUY" && direction !== "SELL") || !candle ||
+        tradeBusyRef.current || lastTradeCandleRef.current === candle) return;
+
+    tradeBusyRef.current = true;
+    try {
+      const response = await fetch("/api/mt5/trade", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          signal: direction,
+          latestCandleAt: candle,
+          confidence: signal?.confidence,
+          stopLoss: signal?.stopLoss,
+          takeProfit: signal?.takeProfit,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || `HTTP ${response.status}`);
+      setTradeMessage(data.message || "Kontrolli i sinjalit u krye.");
+      lastTradeCandleRef.current = candle;
+    } catch (error) {
+      setTradeMessage(error instanceof Error ? error.message : "Ekzekutimi i sinjalit deshtoi.");
+      lastTradeCandleRef.current = candle;
+    } finally {
+      tradeBusyRef.current = false;
+    }
+  }, [autoTrading, signal]);
+
+  useEffect(() => {
+    if (!autoTrading) return;
+    void executeCurrentSignal();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void executeCurrentSignal();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [autoTrading, executeCurrentSignal]);
+
   useEffect(() => {
     if (!enabled || !connected) return;
     const tick = () => {
@@ -104,6 +159,19 @@ export default function MT5AutoClose() {
     setEnabled(false);
     await checkMT5(false);
   };
+  const toggleAutoTrading = async () => {
+    if (autoTrading) {
+      setAutoTrading(false);
+      setTradeMessage("Auto Trading u ndal.");
+      return;
+    }
+    const ok = connected || await checkMT5(false);
+    if (!ok) return;
+    lastTradeCandleRef.current = "";
+    setTradeMessage("Auto Trading aktiv. Do te ekzekutohen vetem sinjalet e reja XAUUSD ne DEMO.");
+    setAutoTrading(true);
+  };
+
   const toggleAutoClose = async () => {
     if (enabled) {
       setEnabled(false);
@@ -176,10 +244,16 @@ export default function MT5AutoClose() {
         <button type="button" onClick={() => void toggleAutoClose()} disabled={busy || (!connected && !enabled)} style={{ ...action, background: enabled ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: enabled ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: enabled ? "#ff9aaa" : "#42e6a4" }}>
           {enabled ? "STOP AUTO CLOSE" : "START AUTO CLOSE"}
         </button>
+        <button type="button" onClick={() => void toggleAutoTrading()} disabled={busy} style={{ ...action, background: autoTrading ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: autoTrading ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: autoTrading ? "#ff9aaa" : "#42e6a4" }}>
+          {autoTrading ? "STOP AUTO TRADING" : "START AUTO TRADING"}
+        </button>
       </div>
 
       <div role="status" aria-live="polite" style={{ marginTop: 12, padding: 11, borderRadius: 10, background: "rgba(0,0,0,.2)", color: "#c5b7bd", fontSize: 11, lineHeight: 1.55, overflowWrap: "anywhere" }}>
         {message}{lastCheck ? ` · Kontrolli i fundit: ${lastCheck}` : ""}
+      </div>
+      <div role="status" aria-live="polite" style={{ marginTop: 8, padding: 11, borderRadius: 10, background: "rgba(0,0,0,.2)", color: autoTrading ? "#42e6a4" : "#c5b7bd", fontSize: 11, lineHeight: 1.55, overflowWrap: "anywhere" }}>
+        {tradeMessage}
       </div>
 
       <div style={{ marginTop: 16 }}>
@@ -212,7 +286,7 @@ export default function MT5AutoClose() {
         )}
       </div>
       <p style={{ margin: "14px 0 0", color: "#9b8991", fontSize: 10, lineHeight: 1.6 }}>
-        Auto Close punon vetem kur kjo faqe eshte e hapur dhe aktive. Kur kalon ne nje aplikacion tjeter ose mbyll faqen, kontrolli ndalon. Objektivi llogaritet ne monedhen e llogarise MT5; cmimi real i mbylljes mund te ndryshoje nga slippage.
+        Auto Trading dhe Auto Close punojne vetem kur kjo faqe eshte e hapur dhe aktive. Auto Trading hap vetem XAUUSD me 0.01 lot ne llogari DEMO, nje pozicion ne here dhe maksimumi nje urdher per qiri M5.
       </p>
     </section>
   );
