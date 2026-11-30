@@ -96,8 +96,10 @@ async function fetchTimeframe(
   url.searchParams.set("outputsize", "500");
   url.searchParams.set("apikey", apiKey);
 
+  // Cache each timeframe for 90 seconds so repeated dashboard polling
+  // does not spend four Twelve Data credits on every request.
   const response = await fetch(url.toString(), {
-    cache: "no-store",
+    next: { revalidate: 90 },
   });
 
   const data = await response.json();
