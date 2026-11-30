@@ -21,4 +21,4 @@ Ky sherbim lidh dashboard-in KeliLeliBot me nje terminal MetaTrader 5 qe eshte i
 ## Sjellja e Auto Close
 Dashboard-i ben polling cdo 2 sekonda vetem kur faqja eshte aktive/visible dhe Auto Close eshte ON. Nuk ka monitorim ne background. Kur faqja mbyllet ose kalon ne background, browser-i nuk dergon me kerkesa. Pozicionet mbeten te hapura.
 
-Objektivi llogaritet ne monedhen e llogarise MT5 dhe perfshin profit + swap; komisionet mund te mos perfshihen. "Per position" mbyll secilin pozicion kur arrin objektivin; "All positions together" mbyll te gjitha pozicionet kur fitimi i kombinuar arrin objektivin.
+Auto Close mbyll vetem pozicionet manuale (magic=0), jo pozicionet e Expert Advisors te tjere. Objektivi llogaritet ne monedhen e llogarise MT5 dhe perfshin profit + swap; komisionet mund te mos perfshihen. "Per position" mbyll secilin pozicion kur arrin objektivin; "All positions together" mbyll te gjitha pozicionet manuale kur fitimi i kombinuar arrin objektivin.
