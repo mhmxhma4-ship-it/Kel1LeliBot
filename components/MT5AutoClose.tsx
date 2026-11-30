@@ -1,0 +1,218 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+type MT5Account = {
+  login?: number; server?: string; name?: string; currency?: string;
+  balance?: number; equity?: number; margin_free?: number;
+};
+type MT5Position = {
+  ticket: number; symbol: string; side: "BUY" | "SELL"; volume: number;
+  price_open: number; price_current: number; profit: number; swap: number; total_profit: number;
+};
+type MonitorResponse = {
+  success: boolean; account: MT5Account; positions: MT5Position[];
+  closed: Array<{ ticket: number; symbol: string; profit: number }>; error?: string;
+};
+
+const panel: React.CSSProperties = {
+  marginTop: 16, padding: 18, borderRadius: 16,
+  border: "1px solid rgba(255, 65, 105, .22)",
+  background: "linear-gradient(145deg, rgba(42,13,24,.82), rgba(15,9,15,.9))",
+  boxShadow: "0 14px 38px rgba(0,0,0,.2)",
+};
+const field: React.CSSProperties = {
+  width: "100%", minWidth: 0, padding: "11px 12px", borderRadius: 10,
+  border: "1px solid rgba(255,65,105,.28)", background: "rgba(8,7,12,.9)",
+  color: "#fff", fontSize: 14,
+};
+const action: React.CSSProperties = {
+  borderRadius: 10, padding: "11px 14px",
+  border: "1px solid rgba(255,65,105,.35)",
+  background: "rgba(255,49,88,.13)", color: "#ffd6df",
+  fontSize: 12, fontWeight: 800,
+};
+const money = (value: unknown, currency = "USD") => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency", currency: /^[A-Z]{3}$/.test(currency) ? currency : "USD",
+    maximumFractionDigits: 2,
+  }).format(n);
+};
+
+export default function MT5AutoClose() {
+  const [account, setAccount] = useState<MT5Account | null>(null);
+  const [positions, setPositions] = useState<MT5Position[]>([]);
+  const [connected, setConnected] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [target, setTarget] = useState("10");
+  const [mode, setMode] = useState<"per_position" | "total">("per_position");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("Lidhe terminalin MT5 per te lexuar llogarine.");
+  const [lastCheck, setLastCheck] = useState("");
+  const busyRef = useRef(false);
+
+  const checkMT5 = useCallback(async (autoClose: boolean): Promise<boolean> => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/mt5/monitor", {
+        method: "POST", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: autoClose, targetProfit: Number(target), mode }),
+      });
+      const data = await response.json() as MonitorResponse;
+      if (!response.ok || !data.success) throw new Error(data.error || `HTTP ${response.status}`);
+      setAccount(data.account || null);
+      setPositions(Array.isArray(data.positions) ? data.positions : []);
+      setConnected(true);
+      setLastCheck(new Date().toLocaleTimeString());
+      setMessage(data.closed?.length
+        ? `U mbyllen ${data.closed.length} pozicion(e): ${data.closed.map((x) => `#${x.ticket}`).join(", ")}.`
+        : autoClose
+          ? "Auto Close aktiv: kontrolli kryhet vetem kur kjo faqe eshte e hapur."
+          : "MT5 u lidh me sukses. Pozicionet jane ne vezhgim.");
+      return true;
+    } catch (error) {
+      setConnected(false);
+      if (autoClose) setEnabled(false);
+      setMessage(error instanceof Error ? error.message : "Lidhja me MT5 deshtoi.");
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [target, mode]);
+
+  useEffect(() => {
+    if (!enabled || !connected) return;
+    const tick = () => {
+      if (document.visibilityState === "visible") void checkMT5(true);
+    };
+    tick();
+    const timer = window.setInterval(tick, 2000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [enabled, connected, checkMT5]);
+
+  const connect = async () => {
+    setEnabled(false);
+    await checkMT5(false);
+  };
+  const toggleAutoClose = async () => {
+    if (enabled) {
+      setEnabled(false);
+      setMessage("Auto Close u ndal. Kontrolli automatik ka perfunduar.");
+      return;
+    }
+    const amount = Number(target);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setMessage("Vendos nje objektiv fitimi me te madh se zero.");
+      return;
+    }
+    const ok = await checkMT5(true);
+    if (ok) setEnabled(true);
+  };
+
+  const currency = account?.currency || "USD";
+  const totalProfit = positions.reduce((sum, p) => sum + Number(p.total_profit || 0), 0);
+
+  return (
+    <section id="mt5-autoclose" style={panel} aria-labelledby="mt5-title">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <div style={{ color: "#ff9aaa", fontSize: 10, fontWeight: 900, letterSpacing: 1.6 }}>METATRADER 5 · ACCOUNT LINK</div>
+          <h2 id="mt5-title" style={{ margin: "7px 0 4px", fontSize: 20, color: "#fff" }}>MT5 Auto Close</h2>
+          <div style={{ color: "#a99aa1", fontSize: 12 }}>Mbyll pozicionet manuale kur arrihet objektivi i fitimit.</div>
+        </div>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 7, borderRadius: 20, padding: "7px 10px", background: connected ? "rgba(66,230,164,.09)" : "rgba(255,101,127,.08)", border: `1px solid ${connected ? "rgba(66,230,164,.25)" : "rgba(255,101,127,.22)"}`, color: connected ? "#42e6a4" : "#ff8196", fontSize: 11, fontWeight: 800 }}>
+          <span style={{ width: 7, height: 7, borderRadius: 20, background: connected ? "#42e6a4" : "#ff647f" }} />
+          {connected ? "CONNECTED" : "NOT CONNECTED"}
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 9, marginTop: 16 }}>
+        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
+          <div style={{ color: "#a99aa1", fontSize: 10 }}>ACCOUNT</div>
+          <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800 }}>{account?.login ?? "—"}</div>
+          <div style={{ color: "#a99aa1", fontSize: 10, marginTop: 3 }}>{account?.server || "MT5 terminal"}</div>
+        </div>
+        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
+          <div style={{ color: "#a99aa1", fontSize: 10 }}>BALANCE</div>
+          <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800 }}>{account ? money(account.balance, currency) : "—"}</div>
+        </div>
+        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
+          <div style={{ color: "#a99aa1", fontSize: 10 }}>EQUITY</div>
+          <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800 }}>{account ? money(account.equity, currency) : "—"}</div>
+        </div>
+        <div style={{ padding: 12, borderRadius: 11, background: "rgba(0,0,0,.2)", border: "1px solid rgba(255,255,255,.06)" }}>
+          <div style={{ color: "#a99aa1", fontSize: 10 }}>OPEN P/L</div>
+          <div style={{ marginTop: 5, fontSize: 14, fontWeight: 800, color: totalProfit >= 0 ? "#42e6a4" : "#ff647f" }}>{money(totalProfit, currency)}</div>
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 15 }}>
+        <label style={{ color: "#d8cbd0", fontSize: 11, fontWeight: 800 }}>
+          PROFIT TARGET ({currency})
+          <input type="number" min="0.01" step="0.01" value={target} onChange={(e) => setTarget(e.target.value)} style={{ ...field, marginTop: 7 }} disabled={enabled} />
+        </label>
+        <label style={{ color: "#d8cbd0", fontSize: 11, fontWeight: 800 }}>
+          CLOSE MODE
+          <select value={mode} onChange={(e) => setMode(e.target.value as "per_position" | "total")} style={{ ...field, marginTop: 7 }} disabled={enabled}>
+            <option value="per_position">Per position</option>
+            <option value="total">All positions together</option>
+          </select>
+        </label>
+      </div>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
+        <button type="button" onClick={() => void connect()} disabled={busy} style={action}>{busy ? "CONNECTING..." : "CONNECT / REFRESH MT5"}</button>
+        <button type="button" onClick={() => void toggleAutoClose()} disabled={busy || (!connected && !enabled)} style={{ ...action, background: enabled ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: enabled ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: enabled ? "#ff9aaa" : "#42e6a4" }}>
+          {enabled ? "STOP AUTO CLOSE" : "START AUTO CLOSE"}
+        </button>
+      </div>
+
+      <div role="status" aria-live="polite" style={{ marginTop: 12, padding: 11, borderRadius: 10, background: "rgba(0,0,0,.2)", color: "#c5b7bd", fontSize: 11, lineHeight: 1.55, overflowWrap: "anywhere" }}>
+        {message}{lastCheck ? ` · Kontrolli i fundit: ${lastCheck}` : ""}
+      </div>
+
+      <div style={{ marginTop: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+          <strong style={{ fontSize: 12 }}>OPEN POSITIONS ({positions.length})</strong>
+          <span style={{ color: totalProfit >= 0 ? "#42e6a4" : "#ff647f", fontSize: 12, fontWeight: 800 }}>{money(totalProfit, currency)}</span>
+        </div>
+        {positions.length === 0 ? (
+          <div style={{ color: "#a99aa1", fontSize: 12, padding: "15px 4px" }}>Nuk ka pozicione te hapura ne llogarine MT5.</div>
+        ) : (
+          <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+            <table style={{ minWidth: 620, width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+              <thead><tr style={{ color: "#a99aa1", textAlign: "left" }}>
+                {["TICKET", "SYMBOL", "SIDE", "VOLUME", "OPEN PRICE", "P/L"].map((x) => <th key={x} style={{ padding: "9px 7px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>{x}</th>)}
+              </tr></thead>
+              <tbody>
+                {positions.map((p) => (
+                  <tr key={p.ticket}>
+                    <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>#{p.ticket}</td>
+                    <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.symbol}</td>
+                    <td style={{ padding: "10px 7px", color: p.side === "BUY" ? "#42e6a4" : "#ff8196", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.side}</td>
+                    <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.volume}</td>
+                    <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.price_open}</td>
+                    <td style={{ padding: "10px 7px", color: p.total_profit >= 0 ? "#42e6a4" : "#ff647f", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{money(p.total_profit, currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      <p style={{ margin: "14px 0 0", color: "#9b8991", fontSize: 10, lineHeight: 1.6 }}>
+        Auto Close punon vetem kur kjo faqe eshte e hapur dhe aktive. Kur kalon ne nje aplikacion tjeter ose mbyll faqen, kontrolli ndalon. Objektivi llogaritet ne monedhen e llogarise MT5; cmimi real i mbylljes mund te ndryshoje nga slippage.
+      </p>
+    </section>
+  );
+}
