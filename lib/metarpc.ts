@@ -8,7 +8,7 @@ function apiKey() {
 
 export async function metaRpc(
   path: string,
-  params: Record<string, string | number | boolean> = {},
+  params: Record<string, string | number | boolean>,
   terminalId: string
 ) {
   if (!terminalId) throw new Error("Nuk ka terminal MT5 te lidhur me kete perdorues.");
@@ -49,12 +49,12 @@ export async function connectMetaRpcAccount(input: {
       user: input.login,
       password: input.password,
       mtClusterName: input.server,
-      timeoutSeconds: 45,
+      timeoutSeconds: 35,
       name: input.name,
       expiration: 0,
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(55000),
+    signal: AbortSignal.timeout(42000),
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.error || !payload?.data?.terminalInstanceGuid) {
