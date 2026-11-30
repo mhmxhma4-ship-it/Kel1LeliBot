@@ -33,10 +33,10 @@ export async function POST(request: NextRequest) {
       ? totalOpenProfit >= targetProfit ? allOpenPositions : []
       : allOpenPositions.filter((p: any) => pnl(p) >= targetProfit);
 
-    const closed: Array<{ ticket: number; symbol: string; profit: number }> = [];
+    const closed: Array<{ ticket: number; symbol: string; profit: number; source: "BOT" | "MANUAL" }> = [];
     for (const position of toClose) {
       await metaRpc("/OrderClose", { ticket: position.ticket });
-      closed.push({ ticket: position.ticket, symbol: position.symbol, profit: pnl(position) });
+      closed.push({ ticket: position.ticket, symbol: position.symbol, profit: pnl(position), source: String(position.comment || "").toUpperCase().startsWith("KELILELIBOT") ? "BOT" : "MANUAL" });
     }
     if (closed.length) snapshot = await getMetaRpcSnapshot();
 
