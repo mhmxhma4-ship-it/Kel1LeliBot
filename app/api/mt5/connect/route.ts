@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getKeliAccessId, hasValidKeliAccess } from "@/lib/mt5-auth";
-import { getMT5Connection, saveMT5Connection, deleteMT5Connection } from "@/lib/mt5-connections";
+import { getMT5Connection, saveMT5Connection, deleteMT5Connection, MT5TerminalOwnershipConflict } from "@/lib/mt5-connections";
 import { connectMetaRpcAccount, getMetaRpcSnapshot, metaRpc } from "@/lib/metarpc";
 
 export const dynamic = "force-dynamic";
@@ -172,7 +172,14 @@ export async function POST(request: NextRequest) {
       message: "MT5 u lidh me sukses. Kjo llogari eshte e vecuar per kodin tend te aksesit.",
     });
   } catch (e) {
-    if (newTerminalId) await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
+    // MetaRPC may return a terminal ID already owned by another access code.
+    // Never disconnect that ID here: it may be the other user's live terminal.
+    if (newTerminalId && !(e instanceof MT5TerminalOwnershipConflict)) {
+      await metaRpc("/Disconnect", {}, newTerminalId).catch(() => null);
+    }
+    if (e instanceof MT5TerminalOwnershipConflict) {
+      return error(e.message, 409);
+    }
     return error(e instanceof Error ? e.message : "Lidhja me MT5 deshtoi.", 503);
   }
 }
