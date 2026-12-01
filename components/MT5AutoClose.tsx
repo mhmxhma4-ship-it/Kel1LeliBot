@@ -183,11 +183,10 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Ekzekutimi i sinjalit deshtoi.";
       setTradeMessage(errorMessage);
-      // Keep a close-triggered re-entry pending after transient broker/network errors.
-      // A new signal refresh or page-visibility event can retry it.
-      if (reentryAfterTicket === null && !errorMessage.toLowerCase().includes("sinjali eshte i vjeter")) {
-        lastTradeCandleRef.current = candle;
-      }
+      // Do not mark the candle as consumed after a failed request.
+      // The API releases the claim only for a confirmed MT5 rejection. If the
+      // OrderSend result is ambiguous, Supabase keeps the claim to prevent duplicates.
+      // The next signal refresh can therefore retry safe failures in this same candle.
     } finally {
       tradeBusyRef.current = false;
     }
