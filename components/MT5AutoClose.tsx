@@ -443,10 +443,10 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
         <button type="button" onClick={() => void connect()} disabled={busy || connectionBusy} style={action}>{busy ? "CONNECTING..." : "CONNECT / REFRESH MT5"}</button>
-        <button type="button" onClick={() => void toggleAutoClose()} disabled={busy || connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: enabled ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: enabled ? "#f1d58a" : "#42e6a4" }}>
+        <button type="button" onClick={() => void toggleAutoClose()} disabled={connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: enabled ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: enabled ? "#f1d58a" : "#42e6a4" }}>
           {enabled ? "STOP AUTO CLOSE" : "START AUTO CLOSE"}
         </button>
-        <button type="button" onClick={() => void toggleAutoTrading()} disabled={busy || connectionBusy} style={{ ...action, background: autoTrading ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: autoTrading ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: autoTrading ? "#f1d58a" : "#42e6a4" }}>
+        <button type="button" onClick={() => void toggleAutoTrading()} disabled={connectionBusy} style={{ ...action, background: autoTrading ? "rgba(255,101,127,.14)" : "rgba(66,230,164,.13)", borderColor: autoTrading ? "rgba(255,101,127,.4)" : "rgba(66,230,164,.35)", color: autoTrading ? "#f1d58a" : "#42e6a4" }}>
           {autoTrading ? "STOP AUTO TRADING" : "START AUTO TRADING"}
         </button>
       </div>
