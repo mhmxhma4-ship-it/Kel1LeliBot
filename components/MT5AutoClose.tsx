@@ -73,8 +73,6 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const livePositionsBusyRef = useRef(false);
   const tradeBusyRef = useRef(false);
   const lastTradeCandleRef = useRef("");
-  const reentryPendingRef = useRef(false);
-  const reentryAfterCandleRef = useRef("");
 
   useEffect(() => {
     let active = true;
@@ -170,18 +168,13 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       setTradeMessage(data.message || "Kontrolli i sinjalit u krye.");
       lastTradeCandleRef.current = candle;
       setReentryAfterTicket(null);
-      reentryPendingRef.current = false;
-      reentryAfterCandleRef.current = "";
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Ekzekutimi i sinjalit deshtoi.";
       setTradeMessage(errorMessage);
-      // A stale/invalid timestamp is not a completed attempt; allow retry
-      // after the next signal refresh instead of permanently skipping this candle.
-      if (!errorMessage.toLowerCase().includes("sinjali eshte i vjeter")) {
+      // Keep a close-triggered re-entry pending after transient broker/network errors.
+      // A new signal refresh or page-visibility event can retry it.
+      if (reentryAfterTicket === null && !errorMessage.toLowerCase().includes("sinjali eshte i vjeter")) {
         lastTradeCandleRef.current = candle;
-        setReentryAfterTicket(null);
-        reentryPendingRef.current = false;
-        reentryAfterCandleRef.current = "";
       }
     } finally {
       tradeBusyRef.current = false;
@@ -321,8 +314,6 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     if (!ok) return;
     setEnabled(true);
     lastTradeCandleRef.current = "";
-    reentryPendingRef.current = false;
-    reentryAfterCandleRef.current = "";
     setReentryAfterTicket(null);
     setTradeMessage("Auto Trading aktiv. Auto Close u aktivizua gjithashtu me objektivin aktual te fitimit.");
     setAutoTrading(true);
@@ -492,7 +483,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         </div>
       </div>
       <p style={{ margin: "14px 0 0", color: "#8e9aab", fontSize: 10, lineHeight: 1.6 }}>
-        Auto Trading dhe Auto Close punojne vetem kur kjo faqe eshte e hapur dhe aktive. Auto Trading hap vetem XAUUSD me lotin e zgjedhur ne llogari DEMO ose LIVE, nje pozicion ne here dhe maksimumi nje urdher per qiri M5.
+        Auto Trading dhe Auto Close punojne vetem kur kjo faqe eshte e hapur dhe aktive. Auto Trading hap vetem XAUUSD me lotin e zgjedhur ne llogari DEMO ose LIVE, nje pozicion BOT ne here. Pas mbylljes sipas objektivit, mund te rihyje menjehere ne te njejtin qiri M5 sipas sinjalit aktual.
       </p>
     </section>
   );
