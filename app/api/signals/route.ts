@@ -117,7 +117,7 @@ async function fetchMT5GoldQuote(terminalId: string): Promise<MT5GoldQuote> {
   }
 
   return {
-    price: (bid + ask) / 2,
+    price: bid,
     bid,
     ask,
     symbol: brokerSymbol,
