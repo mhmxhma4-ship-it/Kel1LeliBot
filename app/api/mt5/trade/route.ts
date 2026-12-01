@@ -113,7 +113,9 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const symbolResponse = await metaRpc("/SymbolParamsMany", { symbolName: SYMBOL }, terminalId);
+    // Do not request the literal XAUUSD name: brokers often expose gold as XAUUSD.a, XAUUSDm, GOLD, etc.
+    // An empty filter asks MetaRPC for the broker symbol list; resolveGoldSymbol picks the supported XAUUSD variant.
+    const symbolResponse = await metaRpc("/SymbolParamsMany", {}, terminalId);
     const symbolRows = Array.isArray(symbolResponse?.symbolInfos)
       ? symbolResponse.symbolInfos
       : Array.isArray(symbolResponse) ? symbolResponse : [];
