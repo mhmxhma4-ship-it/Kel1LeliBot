@@ -1050,7 +1050,7 @@ export default function Home() {
     void refreshSignal();
     void refreshBacktest();
 
-    const signalTimer = window.setInterval(() => void refreshSignal(), 60000);
+    const signalTimer = window.setInterval(() => void refreshSignal(), 5000);
     const backtestTimer = window.setInterval(() => void refreshBacktest(), 60000);
     const clockTimer = window.setInterval(() => setNow(new Date()), 1000);
 
