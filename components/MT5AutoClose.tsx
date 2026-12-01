@@ -18,12 +18,12 @@ type MonitorResponse = {
 const panel: React.CSSProperties = {
   marginTop: 16, padding: 18, borderRadius: 16,
   border: "1px solid rgba(214, 177, 94, .24)",
-  background: "linear-gradient(145deg, rgba(20,30,47,.94), rgba(8,14,24,.97))",
+  background: "linear-gradient(145deg, #17130b, #080808)",
   boxShadow: "0 14px 38px rgba(0,0,0,.2)",
 };
 const field: React.CSSProperties = {
   width: "100%", minWidth: 0, padding: "11px 12px", borderRadius: 10,
-  border: "1px solid rgba(214,177,94,.30)", background: "rgba(4,9,17,.92)",
+  border: "1px solid rgba(214,177,94,.30)", background: "#080808",
   color: "#fff", fontSize: 14,
 };
 const action: React.CSSProperties = {
@@ -374,15 +374,15 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         </div>
       </div>
 
-      <div style={{ marginTop: 16, padding: 13, borderRadius: 12, border: "2px solid rgba(214,177,94,.58)", background: "linear-gradient(145deg, rgba(35,42,54,.78), rgba(8,14,24,.88))", boxShadow: "0 0 0 3px rgba(214,177,94,.08), 0 12px 30px rgba(0,0,0,.22)" }}>
+      <div style={{ marginTop: 16, padding: 13, borderRadius: 12, border: "2px solid rgba(214,177,94,.58)", background: "linear-gradient(145deg, #211a0c, #080808)", boxShadow: "0 0 0 3px rgba(214,177,94,.08), 0 12px 30px rgba(0,0,0,.22)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 999, background: "rgba(214,177,94,.16)", border: "1px solid rgba(214,177,94,.42)", color: "#f1d58a", fontSize: 10, fontWeight: 900, letterSpacing: 1 }}>MT5 LOGIN</span><span style={{ color: "#fff", fontSize: 15, fontWeight: 950, letterSpacing: .5 }}>CONNECT YOUR OWN MT5 ACCOUNT</span></div>
-        <div style={{ color: "#d1e4ef", fontSize: 12, lineHeight: 1.6, marginTop: 9 }}>
+        <div style={{ color: "#e6d6ad", fontSize: 12, lineHeight: 1.6, marginTop: 9 }}>
           Llogaria lidhet vetem me kodin tend te aksesit. Pranohen llogari MT5 DEMO dhe LIVE nga IC Markets dhe brokerat e tjere.
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9, marginTop: 11 }}>
           <label style={{ color: "#d6dbe5", fontSize: 10, fontWeight: 800 }}>
             MT5 LOGIN ID
-            <input inputMode="numeric" autoComplete="off" value={mt5Login} onChange={(e) => setMt5Login(e.target.value)} placeholder="Account number" style={{ ...field, marginTop: 7, padding: "14px 13px", fontSize: 15, border: "1px solid rgba(214,177,94,.40)", background: "rgba(4,9,17,.96)" }} disabled={connectionBusy} />
+            <input inputMode="numeric" autoComplete="off" value={mt5Login} onChange={(e) => setMt5Login(e.target.value)} placeholder="Account number" style={{ ...field, marginTop: 7, padding: "14px 13px", fontSize: 15, border: "1px solid rgba(214,177,94,.40)", background: "#080808" }} disabled={connectionBusy} />
           </label>
           <label style={{ color: "#d6dbe5", fontSize: 10, fontWeight: 800 }}>
             MT5 TRADING PASSWORD
@@ -442,7 +442,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
-        <button type="button" onClick={() => void connect()} disabled={busy || connectionBusy} style={action}>{busy ? "CONNECTING..." : "CONNECT / REFRESH MT5"}</button>
+        <button type="button" onClick={() => void connect()} disabled={connectionBusy} style={{ ...action, background: "#080808", borderColor: "rgba(214,177,94,.55)", color: "#f1d58a", opacity: 1, boxShadow: "none" }}>{busy ? "REFRESHING..." : "CONNECT / REFRESH MT5"}</button>
         <button type="button" onClick={() => void toggleAutoClose()} disabled={connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "linear-gradient(145deg, #30240d, #090909)" : "#080808", borderColor: enabled ? "#f1d58a" : "rgba(214,177,94,.55)", color: "#f1d58a", boxShadow: enabled ? "0 0 0 1px rgba(214,177,94,.18), 0 0 14px rgba(214,177,94,.12)" : "none" }}>
           {enabled ? "STOP AUTO CLOSE" : "START AUTO CLOSE"}
         </button>
@@ -481,7 +481,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
                   const isBot = String(p.comment || "").toUpperCase().startsWith("KELILELIBOT");
                   return (
                     <tr key={p.ticket}>
-                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)", color: isBot ? "#69cfff" : "#d9c2ff", fontWeight: 900 }}>{isBot ? "BOT" : "MANUAL"}</td>
+                      <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)", color: isBot ? "#f1d58a" : "#d9c58f", fontWeight: 900 }}>{isBot ? "BOT" : "MANUAL"}</td>
                       <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>#{p.ticket}</td>
                       <td style={{ padding: "10px 7px", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.symbol}</td>
                       <td style={{ padding: "10px 7px", color: p.side === "BUY" ? "#42e6a4" : "#ff8196", borderBottom: "1px solid rgba(255,255,255,.05)" }}>{p.side}</td>
