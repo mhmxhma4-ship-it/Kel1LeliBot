@@ -20,7 +20,7 @@ function fail(message: string, status = 400) {
   return NextResponse.json({ success: false, placed: false, message }, { status });
 }
 
-async function claimTrade(signal: string, latestCandleAt: string, accessId: string, reentryAfterTicket: number | null): Promise<boolean> {
+async function claimTrade(signal: string, latestCandleAt: string, accessId: string, reentryKey: string | null): Promise<boolean> {
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceKey) {
@@ -37,8 +37,8 @@ async function claimTrade(signal: string, latestCandleAt: string, accessId: stri
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        p_symbol: "KELILELIBOT:" + accessId + ":XAUUSD" + (reentryAfterTicket ? ":REENTRY:" + reentryAfterTicket : ""),
-        p_signal: reentryAfterTicket ? "REENTRY" : signal,
+        p_symbol: "KELILELIBOT:" + accessId + ":XAUUSD" + (reentryKey ? ":REENTRY:" + reentryKey : ""),
+        p_signal: reentryKey ? "REENTRY" : signal,
         p_latest_candle_at: latestCandleAt,
       }),
       cache: "no-store",
@@ -173,14 +173,27 @@ export async function POST(request: NextRequest) {
       return fail("SELL u bllokua: SL/TP nuk kalojne distancen minimale te brokerit.", 409);
     }
 
-    const claimed = await claimTrade(signal, latestCandleAt, accessId, reentryAfterTicket);
+    let claimed = await claimTrade(
+      signal,
+      latestCandleAt,
+      accessId,
+      reentryAfterTicket ? String(reentryAfterTicket) : null
+    );
+
+    // A normal M5 claim can already exist from an earlier attempt/session.
+    // If the account is flat (verified above), permit one recovery entry for
+    // this candle rather than leaving Auto Trading blocked by the old claim.
+    if (!claimed && reentryAfterTicket === null) {
+      claimed = await claimTrade(signal, latestCandleAt, accessId, "RECOVERY-" + candleTime);
+    }
+
     if (!claimed) {
       return NextResponse.json({
         success: true,
         placed: false,
         message: reentryAfterTicket
           ? "Kjo rihyrje pas mbylljes eshte procesuar me pare. Nuk hapet urdher i dyte."
-          : "Ky sinjal i qiririt M5 eshte kontrolluar me pare. Nuk hapet urdher i dyte.",
+          : "Ky qiri e ka perdorur edhe hyrjen normale edhe hyrjen e rikuperimit. Prit qiriun tjeter M5.",
       });
     }
 
