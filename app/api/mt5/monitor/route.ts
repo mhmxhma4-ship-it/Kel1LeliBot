@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getKeliAccessId, hasValidKeliAccess } from "@/lib/mt5-auth";
 import { getMT5Connection } from "@/lib/mt5-connections";
-import { getMetaRpcSnapshot, metaRpc } from "@/lib/metarpc";
+import { getMetaRpcSnapshot, metaRpc, normalizePositions } from "@/lib/metarpc";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,10 +29,20 @@ export async function POST(request: NextRequest) {
     const connection = await getMT5Connection(accessId);
     if (!connection) return jsonError("Lidh fillimisht llogarine tende MT5 ne panel.", 409);
     const terminalId = connection.terminal_id;
-    let snapshot = await getMetaRpcSnapshot(terminalId);
-    // Auto Close zbatohet per cdo pozicion te hapur ne llogari: BOT dhe MANUAL.
-    // Ne modalitetin total, objektivi llogaritet mbi P/L e kombinuar te te gjitha pozicioneve.
-    const allOpenPositions = snapshot.positions;
+    // Kontrolli i shpeshte lexon vetem OpenedOrders (nje RPC), pa kerkuar
+    // AccountSummary ne cdo cikël. AccountSummary merret ne lidhje dhe pas mbylljes.
+    let snapshot: Awaited<ReturnType<typeof getMetaRpcSnapshot>> | null = null;
+    const rawOrders = await metaRpc(
+      "/OpenedOrders",
+      { inputSortMode: "Bmt5OpenedOrderSortByOrderTicketIdDesc" },
+      terminalId
+    );
+    let allOpenPositions = normalizePositions(rawOrders);
+    if (!enabled) {
+      snapshot = await getMetaRpcSnapshot(terminalId);
+      allOpenPositions = snapshot.positions;
+    }
+    // Auto Close zbatohet per cdo pozicion te hapur: BOT dhe MANUAL.
     const pnl = (p: any) => Number(p.total_profit ?? (p.profit + p.swap));
     const totalOpenProfit = allOpenPositions.reduce((sum: number, p: any) => sum + pnl(p), 0);
     const toClose = !enabled ? [] : mode === "total"
@@ -43,17 +53,24 @@ export async function POST(request: NextRequest) {
       Number(position.magic ?? position.expertId ?? position.expert_id ?? 0) === 7312026 ||
       String(position.comment ?? "").toUpperCase().startsWith("KELILELIBOT");
     const closed: Array<{ ticket: number; symbol: string; profit: number; source: "BOT" | "MANUAL" }> = [];
-    for (const position of toClose) {
+    const closeResults = await Promise.all(toClose.map(async (position: any) => {
       await metaRpc("/OrderClose", { ticket: position.ticket }, terminalId);
-      closed.push({ ticket: position.ticket, symbol: position.symbol, profit: pnl(position), source: isBotPosition(position) ? "BOT" : "MANUAL" });
-    }
+      return {
+        ticket: position.ticket,
+        symbol: position.symbol,
+        profit: pnl(position),
+        source: isBotPosition(position) ? "BOT" as const : "MANUAL" as const,
+      };
+    }));
+    closed.push(...closeResults);
     if (closed.length) snapshot = await getMetaRpcSnapshot(terminalId);
+    const remainingPositions = snapshot?.positions ?? allOpenPositions;
 
     return NextResponse.json({
       success: true,
-      account: snapshot.account,
-      positions: snapshot.positions,
-      botPositions: snapshot.positions.filter(isBotPosition),
+      ...(snapshot?.account ? { account: snapshot.account } : {}),
+      positions: remainingPositions,
+      botPositions: remainingPositions.filter(isBotPosition),
       autoCloseEnabled: enabled,
       mode,
       targetProfit: enabled ? targetProfit : null,
