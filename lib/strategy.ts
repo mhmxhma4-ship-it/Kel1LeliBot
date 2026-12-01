@@ -317,8 +317,15 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
       return "WAIT";
     }
 
-    // M5 uses a simple momentum vote. RSI, MACD, breakout and candle-shape
-    // filters are intentionally not entry blockers.
+    const rsi = rsiSeries[index];
+    const macd = macdSeries[index];
+    const macdSignal = macdSignalSeries[index];
+
+    if (rsi === null || macd === null || macdSignal === null) {
+      return "WAIT";
+    }
+
+    // M5 trigger: momentum votes plus RSI/MACD confirmation.
     const buyVotes = [
       ema9 > ema21,
       candle.close > ema50,
@@ -331,8 +338,15 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
       candle.close < previousCandle.close,
     ].filter(Boolean).length;
 
-    if (buyVotes >= 2 && buyVotes > sellVotes) return "BUY";
-    if (sellVotes >= 2 && sellVotes > buyVotes) return "SELL";
+    const bullishMomentum = rsi >= 52 && macd > macdSignal;
+    const bearishMomentum = rsi <= 48 && macd < macdSignal;
+
+    if (buyVotes >= 2 && buyVotes > sellVotes && bullishMomentum) {
+      return "BUY";
+    }
+    if (sellVotes >= 2 && sellVotes > buyVotes && bearishMomentum) {
+      return "SELL";
+    }
 
     return "WAIT";
   }
@@ -367,9 +381,13 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
           lastCandle.close < previousCandle.close,
         ];
 
-    confidence = 50 + votes.filter(Boolean).length * 10;
+    const voteCount = votes.filter(Boolean).length;
+    const momentumConfirmed = signal === "BUY"
+      ? (rsi ?? 0) >= 52
+      : (rsi ?? 100) <= 48;
+    confidence = Math.min(90, 55 + voteCount * 5 + (momentumConfirmed ? 10 : 0));
     reason =
-      `${signal}: Sinjal M5 me ${votes.filter(Boolean).length}/3 konfirmime te thjeshta momentum. Filtrat RSI, MACD dhe breakout nuk e bllokojne hyrjen.`;
+      `${signal}: M5 konfirmon ${voteCount}/3 kushte momentum, RSI ${roundIndicator(rsi) ?? "N/A"} dhe MACD ne drejtimin e sinjalit.`;
   }
 
   // Hyrja merret nga mbyllja e qiririt te fundit.
