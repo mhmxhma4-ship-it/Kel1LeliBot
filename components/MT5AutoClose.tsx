@@ -60,6 +60,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [mode, setMode] = useState<"per_position" | "total">("per_position");
   const [busy, setBusy] = useState(false);
   const [autoTrading, setAutoTrading] = useState(false);
+  const [reentryAfterTicket, setReentryAfterTicket] = useState<number | null>(null);
   const [tradeMessage, setTradeMessage] = useState("Auto Trading eshte i ndalur.");
   const [message, setMessage] = useState("Lidhja MetaRPC kontrollon llogarine MT5 dhe pozicionet e KeliLeliBot.");
   const [lastCheck, setLastCheck] = useState("");
@@ -115,10 +116,10 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       if (!response.ok || !data.success) throw new Error(data.error || `HTTP ${response.status}`);
       setAccount(data.account || null);
       setPositions(Array.isArray(data.positions) ? data.positions : []);
-      if (data.closed?.some((item) => item.source === "BOT")) {
-        reentryPendingRef.current = true;
-        reentryAfterCandleRef.current = String(signal?.latestCandleAt ?? "");
-        setTradeMessage("Pozicioni BOT u mbyll. Rihyrja automatike do te behet ne sinjalin e ardhshem M5.");
+      const closedBotPosition = data.closed?.find((item) => item.source === "BOT");
+      if (closedBotPosition) {
+        setReentryAfterTicket(closedBotPosition.ticket);
+        setTradeMessage(`Pozicioni BOT #${closedBotPosition.ticket} u mbyll. Po kontrollohet sinjali aktual per rihyrje.`);
       }
       setConnected(true);
       setLastCheck(new Date().toLocaleTimeString());
@@ -145,9 +146,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     if (!autoTrading || document.visibilityState !== "visible" ||
         (direction !== "BUY" && direction !== "SELL") || !candle ||
         tradeBusyRef.current ||
-        (reentryPendingRef.current
-          ? candle === reentryAfterCandleRef.current
-          : lastTradeCandleRef.current === candle)) return;
+        (reentryAfterTicket === null && lastTradeCandleRef.current === candle)) return;
 
     tradeBusyRef.current = true;
     try {
@@ -163,12 +162,14 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           takeProfit: signal?.takeProfit,
           atr: signal?.atr,
           volume: Number(lotSize),
+          reentryAfterTicket,
         }),
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || `HTTP ${response.status}`);
       setTradeMessage(data.message || "Kontrolli i sinjalit u krye.");
       lastTradeCandleRef.current = candle;
+      setReentryAfterTicket(null);
       reentryPendingRef.current = false;
       reentryAfterCandleRef.current = "";
     } catch (error) {
@@ -178,13 +179,14 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       // after the next signal refresh instead of permanently skipping this candle.
       if (!errorMessage.toLowerCase().includes("sinjali eshte i vjeter")) {
         lastTradeCandleRef.current = candle;
+        setReentryAfterTicket(null);
         reentryPendingRef.current = false;
         reentryAfterCandleRef.current = "";
       }
     } finally {
       tradeBusyRef.current = false;
     }
-  }, [autoTrading, signal, lotSize]);
+  }, [autoTrading, signal, lotSize, reentryAfterTicket]);
 
   useEffect(() => {
     if (!autoTrading) return;
@@ -321,6 +323,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     lastTradeCandleRef.current = "";
     reentryPendingRef.current = false;
     reentryAfterCandleRef.current = "";
+    setReentryAfterTicket(null);
     setTradeMessage("Auto Trading aktiv. Auto Close u aktivizua gjithashtu me objektivin aktual te fitimit.");
     setAutoTrading(true);
   };
