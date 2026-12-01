@@ -8,10 +8,31 @@ export const runtime = "nodejs";
 
 const SYMBOL = "XAUUSD";
 
+function collectSymbolRows(value: any, depth = 0): any[] {
+  if (depth > 5 || value == null) return [];
+  if (Array.isArray(value)) {
+    if (value.some((item) => item && typeof item === "object" &&
+      ["name", "symbol", "symbolName"].some((key) => typeof item[key] === "string"))) return value;
+    return value.flatMap((item) => collectSymbolRows(item, depth + 1));
+  }
+  if (typeof value !== "object") return [];
+  for (const key of ["symbolInfos", "symbolInfosList", "symbols", "items", "results", "data"]) {
+    if (value[key] != null) {
+      const found = collectSymbolRows(value[key], depth + 1);
+      if (found.length) return found;
+    }
+  }
+  return [];
+}
+
+function symbolNameOf(item: any): string {
+  return String(item?.name ?? item?.symbolName ?? item?.symbol ?? item?.Name ?? "").trim();
+}
+
 function resolveGoldSymbol(rows: any[]): any | null {
-  const valid = rows.filter((item) => typeof item?.name === "string" && item.name.trim());
-  return valid.find((item) => item.name.trim().toUpperCase() === SYMBOL) ??
-    valid.find((item) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(item.name.trim())) ?? null;
+  const valid = rows.filter((item) => symbolNameOf(item));
+  return valid.find((item) => symbolNameOf(item).toUpperCase() === SYMBOL) ??
+    valid.find((item) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ?? null;
 }
 const BOT_COMMENT = "KELILELIBOT";
 const BOT_MAGIC = 7312026;
@@ -115,15 +136,15 @@ export async function POST(request: NextRequest) {
 
     // Do not request the literal XAUUSD name: brokers often expose gold as XAUUSD.a, XAUUSDm, GOLD, etc.
     // An empty filter asks MetaRPC for the broker symbol list; resolveGoldSymbol picks the supported XAUUSD variant.
-    const symbolResponse = await metaRpc("/SymbolParamsMany", {}, terminalId);
-    const symbolRows = Array.isArray(symbolResponse?.symbolInfos)
-      ? symbolResponse.symbolInfos
-      : Array.isArray(symbolResponse) ? symbolResponse : [];
+    // Send an explicit empty symbolName: the REST gateway expects this query field
+    // even though the underlying MT5 RPC treats an empty name as "all symbols".
+    const symbolResponse = await metaRpc("/SymbolParamsMany", { symbolName: "" }, terminalId);
+    const symbolRows = collectSymbolRows(symbolResponse);
     const symbolInfo = resolveGoldSymbol(symbolRows);
 
     if (!symbolInfo || symbolInfo.exist === false) {
       const availableGold = symbolRows
-        .map((item: any) => String(item?.name ?? ""))
+        .map((item: any) => symbolNameOf(item))
         .filter((name: string) => /XAU|GOLD/i.test(name))
         .slice(0, 12);
       return fail(
@@ -134,7 +155,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const brokerSymbol = String(symbolInfo.name).trim();
+    const brokerSymbol = symbolNameOf(symbolInfo);
     const selected = await metaRpc("/SymbolSelect", { symbol: brokerSymbol, select: true }, terminalId);
     if (selected?.success === false) {
       return fail(`MetaRPC nuk arriti te aktivizoje ${brokerSymbol} ne Market Watch.`, 409);
