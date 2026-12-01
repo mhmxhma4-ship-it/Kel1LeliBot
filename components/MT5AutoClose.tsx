@@ -166,8 +166,15 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || `HTTP ${response.status}`);
       setTradeMessage(data.message || "Kontrolli i sinjalit u krye.");
-      lastTradeCandleRef.current = candle;
-      setReentryAfterTicket(null);
+      if (data.placed === true) {
+        lastTradeCandleRef.current = candle;
+        setReentryAfterTicket(null);
+      } else if (reentryAfterTicket === null) {
+        // A normal signal already claimed for this candle must not loop.
+        lastTradeCandleRef.current = candle;
+      }
+      // If this was a close-triggered re-entry and the API did not place
+      // an order, keep its ticket pending instead of silently discarding it.
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Ekzekutimi i sinjalit deshtoi.";
       setTradeMessage(errorMessage);
@@ -314,7 +321,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     if (!ok) return;
     setEnabled(true);
     lastTradeCandleRef.current = "";
-    setReentryAfterTicket(null);
+    // Do not clear a close-triggered re-entry queued by the initial MT5 check.
     setTradeMessage("Auto Trading aktiv. Auto Close u aktivizua gjithashtu me objektivin aktual te fitimit.");
     setAutoTrading(true);
   };
