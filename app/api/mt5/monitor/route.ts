@@ -39,10 +39,13 @@ export async function POST(request: NextRequest) {
       ? totalOpenProfit >= targetProfit ? allOpenPositions : []
       : allOpenPositions.filter((p: any) => pnl(p) >= targetProfit);
 
+    const isBotPosition = (position: any) =>
+      Number(position.magic ?? position.expertId ?? position.expert_id ?? 0) === 7312026 ||
+      String(position.comment ?? "").toUpperCase().startsWith("KELILELIBOT");
     const closed: Array<{ ticket: number; symbol: string; profit: number; source: "BOT" | "MANUAL" }> = [];
     for (const position of toClose) {
       await metaRpc("/OrderClose", { ticket: position.ticket }, terminalId);
-      closed.push({ ticket: position.ticket, symbol: position.symbol, profit: pnl(position), source: String(position.comment || "").toUpperCase().startsWith("KELILELIBOT") ? "BOT" : "MANUAL" });
+      closed.push({ ticket: position.ticket, symbol: position.symbol, profit: pnl(position), source: isBotPosition(position) ? "BOT" : "MANUAL" });
     }
     if (closed.length) snapshot = await getMetaRpcSnapshot(terminalId);
 
@@ -50,7 +53,7 @@ export async function POST(request: NextRequest) {
       success: true,
       account: snapshot.account,
       positions: snapshot.positions,
-      botPositions: snapshot.positions.filter((p: any) => p.comment.toUpperCase().startsWith("KELILELIBOT")),
+      botPositions: snapshot.positions.filter(isBotPosition),
       autoCloseEnabled: enabled,
       mode,
       targetProfit: enabled ? targetProfit : null,
