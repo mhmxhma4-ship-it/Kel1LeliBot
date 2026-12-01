@@ -168,7 +168,9 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || `HTTP ${response.status}`);
-      setTradeMessage(data.message || "Kontrolli i sinjalit u krye.");
+      if (data.duplicate !== true) {
+        setTradeMessage(data.message || "Kontrolli i sinjalit u krye.");
+      }
       if (data.placed === true) {
         lastTradeCandleRef.current = candle;
         setReentryAfterTicket(null);
