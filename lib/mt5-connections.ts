@@ -46,7 +46,25 @@ export async function getMT5Connection(accessCodeId: string): Promise<MT5Connect
   return rows[0] ?? null;
 }
 
+export class MT5TerminalOwnershipConflict extends Error {
+  constructor() {
+    super("Ky terminal MT5 eshte i regjistruar tashme me nje kod tjeter aksesi. Per siguri, terminali ekzistues nuk u mbishkrua dhe nuk u shkeput.");
+    this.name = "MT5TerminalOwnershipConflict";
+  }
+}
+
 export async function saveMT5Connection(connection: MT5Connection): Promise<void> {
+  // terminal_id is globally unique by design: one MetaRPC terminal must never
+  // be reassigned to another access code, otherwise users could share control
+  // of the same MT5 account/terminal.
+  const existingResponse = await request(
+    `mt5_connections?terminal_id=eq.${encodeURIComponent(connection.terminal_id)}&select=access_code_id&limit=1`
+  );
+  const existing = await existingResponse.json() as Array<{ access_code_id: string }>;
+  if (existing[0] && existing[0].access_code_id !== connection.access_code_id) {
+    throw new MT5TerminalOwnershipConflict();
+  }
+
   await request("mt5_connections?on_conflict=access_code_id", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
