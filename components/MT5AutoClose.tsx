@@ -118,8 +118,8 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       const closedBotPosition = data.closed?.find((item) => item.source === "BOT");
       if (closedBotPosition) {
         setReentryAfterTicket(closedBotPosition.ticket);
-        setReentryReadyAt(Date.now() + 5000);
-        setTradeMessage(`Pozicioni BOT #${closedBotPosition.ticket} u mbyll. Cooldown 5 sekonda; pastaj kontrollohet sinjali aktual per rihyrje ne te njejtin qiri M5.`);
+        setReentryReadyAt(Date.now());
+        setTradeMessage(`Pozicioni BOT #${closedBotPosition.ticket} u mbyll. Po kontrollohet menjehere sinjali aktual per te hapur pozicionin tjeter.`);
       }
       setConnected(true);
       setLastCheck(new Date().toLocaleTimeString());
