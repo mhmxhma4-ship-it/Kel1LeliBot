@@ -634,8 +634,8 @@ const timeZones = [
 
 const C = {
   bg: "#070b12",
-  panel: "rgba(15, 23, 38, 0.78)",
-  panel2: "rgba(24, 34, 52, 0.82)",
+  panel: "rgba(12, 10, 7, 0.92)",
+  panel2: "rgba(18, 15, 9, 0.92)",
   border: "rgba(214, 177, 94, 0.24)",
   gold: "#d6b15e",
   gold2: "#f1d58a",
@@ -649,7 +649,7 @@ const GOLD = "#d6b15e";
 const GOLD_SOFT = "#f1d58a";
 
 const panel: React.CSSProperties = {
-  background: "linear-gradient(145deg, rgba(20, 29, 45, 0.92), rgba(9, 14, 24, 0.96))",
+  background: "linear-gradient(145deg, rgba(25, 20, 11, 0.96), rgba(7, 7, 7, 0.98))",
   border: `1px solid ${C.border}`,
   borderRadius: 16,
   padding: 16,
@@ -1865,14 +1865,14 @@ export default function Home() {
 
   const tdStyle: React.CSSProperties = {
     padding: "14px 12px",
-    borderBottom: "1px solid rgba(255,255,255,0.045)",
+    borderBottom: "1px solid rgba(214,177,94,0.10)",
     fontSize: 12,
     whiteSpace: "nowrap",
   };
 
   const buttonStyle: React.CSSProperties = {
     border: `1px solid ${C.border}`,
-    background: "rgba(255,49,88,0.10)",
+    background: "rgba(214,177,94,0.10)",
     color: C.gold2,
     padding: "10px 14px",
     borderRadius: 10,
@@ -1886,7 +1886,7 @@ export default function Home() {
       style={{
         minHeight: "100vh",
         background:
-          "radial-gradient(ellipse at 12% 0%, rgba(214, 177, 94, 0.13), transparent 34%), radial-gradient(ellipse at 88% 18%, rgba(66, 104, 150, 0.13), transparent 32%), linear-gradient(160deg, #070b12 0%, #101a2a 52%, #060910 100%)",
+          "radial-gradient(ellipse at 12% 0%, rgba(214, 177, 94, 0.13), transparent 34%), radial-gradient(ellipse at 88% 18%, rgba(214, 177, 94, 0.07), transparent 32%), linear-gradient(160deg, #070707 0%, #17130b 52%, #060606 100%)",
         color: C.text,
         padding: "14px 12px 24px",
         fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
@@ -2189,7 +2189,7 @@ export default function Home() {
                 marginTop: 17,
                 padding: 13,
                 borderRadius: 11,
-                background: "rgba(255,49,88,0.06)",
+                background: "rgba(214,177,94,0.06)",
                 border: `1px solid ${C.border}`,
               }}
             >
@@ -2213,7 +2213,7 @@ export default function Home() {
                 marginTop: 17,
                 padding: 13,
                 borderRadius: 11,
-                background: "rgba(255,49,88,0.07)",
+                background: "rgba(214,177,94,0.07)",
                 border: `1px solid ${C.border}`,
               }}
             >
@@ -2281,8 +2281,8 @@ export default function Home() {
             marginBottom: 22,
             padding: "12px 15px",
             borderRadius: 12,
-            background: "rgba(49,214,154,0.045)",
-            border: "1px solid rgba(49,214,154,0.15)",
+            background: "rgba(214,177,94,0.045)",
+            border: "1px solid rgba(214,177,94,0.20)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
@@ -2444,7 +2444,7 @@ export default function Home() {
               <div
                 key={item.title}
                 style={{
-                  border: "1px solid rgba(255,255,255,0.055)",
+                  border: "1px solid rgba(214,177,94,0.14)",
                   background: C.panel2,
                   borderRadius: 12,
                   padding: 13,
@@ -2486,7 +2486,7 @@ export default function Home() {
               <div
                 key={item.title}
                 style={{
-                  border: "1px solid rgba(255,255,255,0.055)",
+                  border: "1px solid rgba(214,177,94,0.14)",
                   background: C.panel2,
                   borderRadius: 12,
                   padding: 13,
@@ -2591,7 +2591,7 @@ export default function Home() {
                 key={stat.title}
                 style={{
                   background: C.panel2,
-                  border: "1px solid rgba(255,255,255,0.055)",
+                  border: "1px solid rgba(214,177,94,0.14)",
                   borderRadius: 13,
                   padding: 15,
                   minWidth: 0,
@@ -2624,7 +2624,7 @@ export default function Home() {
           >
             <div
               style={{
-                background: "rgba(212,175,55,0.045)",
+                background: "rgba(214,177,94,0.06)",
                 border: `1px solid ${C.border}`,
                 borderRadius: 12,
                 padding: 14,
@@ -2646,7 +2646,7 @@ export default function Home() {
 
             <div
               style={{
-                background: "rgba(212,175,55,0.045)",
+                background: "rgba(214,177,94,0.06)",
                 border: `1px solid ${C.border}`,
                 borderRadius: 12,
                 padding: 14,
@@ -2700,7 +2700,7 @@ export default function Home() {
               style={{
                 color: C.gold2,
                 fontSize: 11,
-                background: "rgba(255,49,88,0.10)",
+                background: "rgba(214,177,94,0.10)",
                 border: `1px solid ${C.border}`,
                 borderRadius: 20,
                 padding: "7px 10px",
@@ -2715,7 +2715,7 @@ export default function Home() {
               width: "100%",
               overflowX: "auto",
               borderRadius: 12,
-              border: "1px solid rgba(255,255,255,0.05)",
+              border: "1px solid rgba(214,177,94,0.14)",
             }}
           >
             <table
@@ -2871,14 +2871,14 @@ export default function Home() {
         body {
           margin: 0;
           background: ${C.bg};
-          background-image: radial-gradient(circle at 50% 0%, rgba(30, 140, 255, 0.08), transparent 42%);
+          background-image: radial-gradient(circle at 50% 0%, rgba(214, 177, 94, 0.08), transparent 42%);
         }
 
         .kl-dashboard-shell > header {
           padding: 12px 15px;
-          border: 1px solid rgba(90, 190, 255, 0.18);
+          border: 1px solid rgba(214, 177, 94, 0.24);
           border-radius: 16px;
-          background: rgba(10, 20, 39, 0.72);
+          background: rgba(15, 12, 7, 0.86);
           box-shadow: 0 10px 30px rgba(0,0,0,0.2);
           backdrop-filter: blur(18px);
           -webkit-backdrop-filter: blur(18px);
