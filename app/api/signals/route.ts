@@ -1,7 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import webpush from "web-push";
 
 import { analyzeCandles, analyzeHybridStrategy } from "@/lib/strategy";
 import type { Candle } from "@/lib/strategy";
@@ -348,14 +347,6 @@ export async function GET(request: NextRequest) {
       updatedAt: new Date().toISOString(),
       latestCandleAt,
     };
-
-    // Dergo njoftim vetem kur sinjali BUY/SELL eshte i ri.
-    await sendSignalPush(
-      String(strategyResult.signal),
-      roundToTwo(displayedPrice),
-      roundToTwo(strategyResult.confidence),
-      latestCandleAt
-    );
 
     return NextResponse.json(responseData, {
       headers: {
