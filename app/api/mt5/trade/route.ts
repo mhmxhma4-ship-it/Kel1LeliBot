@@ -238,20 +238,15 @@ export async function POST(request: NextRequest) {
       reentryAfterTicket ? String(reentryAfterTicket) : null
     );
 
-    // A normal M5 claim can already exist from an earlier attempt/session.
-    // If the account is flat (verified above), permit one recovery entry for
-    // this candle rather than leaving Auto Trading blocked by the old claim.
-    if (!claimed && reentryAfterTicket === null) {
-      claimed = await claimTrade(signal, latestCandleAt, accessId, "RECOVERY-" + candleTime);
-    }
-
+    // A claim that already exists means this candle (or this close-triggered
+    // re-entry) has already been processed. Do not create a second recovery
+    // claim: that fallback caused confusing duplicate-entry warnings.
     if (!claimed) {
       return NextResponse.json({
         success: true,
         placed: false,
-        message: reentryAfterTicket
-          ? "Kjo rihyrje pas mbylljes eshte procesuar me pare. Nuk hapet urdher i dyte."
-          : "Ky qiri e ka perdorur edhe hyrjen normale edhe hyrjen e rikuperimit. Prit qiriun tjeter M5.",
+        duplicate: true,
+        message: "",
       });
     }
 
