@@ -134,14 +134,31 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Do not request the literal XAUUSD name: brokers often expose gold as XAUUSD.a, XAUUSDm, GOLD, etc.
-    // An empty filter asks MetaRPC for the broker symbol list; resolveGoldSymbol picks the supported XAUUSD variant.
-    // Send an explicit empty symbolName: the REST gateway expects this query field
-    // even though the underlying MT5 RPC treats an empty name as "all symbols".
-    const symbolResponse = await metaRpc("/SymbolParamsMany", { symbolName: "" }, terminalId);
-    const symbolRows = collectSymbolRows(symbolResponse);
-    const symbolInfo = resolveGoldSymbol(symbolRows);
+    // Query the two common broker names directly first. The REST endpoint expects
+    // a real symbolName; an explicitly empty string can be treated differently
+    // from an omitted filter by some gateway versions.
+    const symbolRows: any[] = [];
+    for (const candidate of ["XAUUSD", "XAUUSD.s"]) {
+      try {
+        const response = await metaRpc("/SymbolParamsMany", { symbolName: candidate }, terminalId);
+        symbolRows.push(...collectSymbolRows(response));
+      } catch {
+        // A broker may not expose this exact spelling; try the other spelling.
+      }
+    }
 
+    // If neither direct query returned a usable row, omit symbolName entirely
+    // and inspect the broker's symbol inventory for suffixes such as XAUUSDm.
+    if (!resolveGoldSymbol(symbolRows)) {
+      try {
+        const allSymbolsResponse = await metaRpc("/SymbolParamsMany", {}, terminalId);
+        symbolRows.push(...collectSymbolRows(allSymbolsResponse));
+      } catch {
+        // Preserve the direct-query result so the user gets a clear symbol error.
+      }
+    }
+
+    const symbolInfo = resolveGoldSymbol(symbolRows);
     if (!symbolInfo || symbolInfo.exist === false) {
       const availableGold = symbolRows
         .map((item: any) => symbolNameOf(item))
