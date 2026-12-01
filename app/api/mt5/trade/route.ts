@@ -29,10 +29,18 @@ function symbolNameOf(item: any): string {
   return String(item?.name ?? item?.symbolName ?? item?.symbol ?? item?.Name ?? "").trim();
 }
 
+function isGoldSymbol(value: unknown): boolean {
+  const name = String(value ?? "").trim();
+  return /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(name) ||
+    /^GOLD(?:[._-].*|[A-Z0-9]*)$/i.test(name);
+}
+
 function resolveGoldSymbol(rows: any[]): any | null {
   const valid = rows.filter((item) => symbolNameOf(item));
   return valid.find((item) => symbolNameOf(item).toUpperCase() === SYMBOL) ??
-    valid.find((item) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ?? null;
+    valid.find((item) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ??
+    valid.find((item) => symbolNameOf(item).toUpperCase() === "GOLD") ??
+    valid.find((item) => /^GOLD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ?? null;
 }
 const BOT_COMMENT = "KELILELIBOT";
 const BOT_MAGIC = 7312026;
@@ -123,7 +131,7 @@ export async function POST(request: NextRequest) {
     }
 
     const existingBotPosition = snapshot.positions.find((position: any) =>
-      /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(String(position.symbol || "").trim()) &&
+      isGoldSymbol(position.symbol) &&
       String(position.comment || "").toUpperCase().startsWith(BOT_COMMENT)
     );
     if (existingBotPosition) {
@@ -138,7 +146,7 @@ export async function POST(request: NextRequest) {
     // a real symbolName; an explicitly empty string can be treated differently
     // from an omitted filter by some gateway versions.
     const symbolRows: any[] = [];
-    for (const candidate of ["XAUUSD", "XAUUSD.s"]) {
+    for (const candidate of ["XAUUSD", "XAUUSD.s", "GOLD"]) {
       try {
         const response = await metaRpc("/SymbolParamsMany", { symbolName: candidate }, terminalId);
         symbolRows.push(...collectSymbolRows(response));
@@ -147,8 +155,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // If neither direct query returned a usable row, omit symbolName entirely
-    // and inspect the broker's symbol inventory for suffixes such as XAUUSDm.
+    // If direct queries do not find a supported name, inspect the broker inventory
+    // for XAUUSD suffixes (for example XAUUSDm) or GOLD aliases.
     if (!resolveGoldSymbol(symbolRows)) {
       try {
         const allSymbolsResponse = await metaRpc("/SymbolParamsMany", {}, terminalId);
