@@ -209,7 +209,7 @@ function normalizeMT5Bars(raw:any,frame:MT5Frame):Candle[]{
 }
 async function fetchMT5Timeframe(frame:MT5Frame,symbol:string,terminalId:string):Promise<Candle[]>{
   const to=new Date(),from=new Date(to.getTime()-FRAME_MS[frame]*280);
-  const raw=await metaRpc("/PriceHistory",{symbol,from:from.toISOString(),to:to.toISOString(),timeFrame:MT5_CODES[frame]},terminalId);
+  const raw=await metaRpc("/PriceHistory",{symbol,timeframe:MT5_CODES[frame],fromTimeUtc:Math.floor(from.getTime()/1000),toTimeUtc:Math.floor(to.getTime()/1000),maxBars:280},terminalId);
   const candles=normalizeMT5Bars(raw,frame);
   if(candles.length<220)throw new Error(`${frame}: MT5 ktheu ${candles.length} qirinj te mbyllur; nevojiten 220.`);
   return candles;
