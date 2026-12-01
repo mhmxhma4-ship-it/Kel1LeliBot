@@ -434,3 +434,62 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
     signalAt,
   };
 }
+
+
+export type HybridStrategyInput = { M1: Candle[]; M5: Candle[]; M15: Candle[]; H1: Candle[] };
+
+/** H1 direction + M15 confirmation + M5 pullback/breakout + M1 momentum. */
+export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResult {
+  for (const frame of ["M1", "M5", "M15", "H1"] as const) {
+    if (!Array.isArray(input[frame]) || input[frame].length < 220) {
+      throw new Error(`${frame}: Nevojiten 220 qirinj te mbyllur; u moren ${input[frame]?.length ?? 0}.`);
+    }
+  }
+  const ind = (items: Candle[]) => {
+    const c = items.map(x => x.close);
+    return { e9: calculateEMA(c,9), e21: calculateEMA(c,21), e50: calculateEMA(c,50),
+      e200: calculateEMA(c,200), rsi: calculateRSISeries(c,14), atr: calculateATR(items,14) };
+  };
+  const m1=input.M1, m5=input.M5, m15=input.M15, h1=input.H1;
+  const a1=ind(m1), a5=ind(m5), a15=ind(m15), ah=ind(h1);
+  const n1=m1.length-1, n5=m5.length-1, n15=m15.length-1, nh=h1.length-1;
+  const c1=m1[n1], c5=m5[n5], c15=m15[n15], ch=h1[nh];
+  const [h9,h21,h200]=[ah.e9[nh],ah.e21[nh],ah.e200[nh]];
+  const [p9,p21,p50]=[a15.e9[n15],a15.e21[n15],a15.e50[n15]];
+  const [m9,m21,atr]=[a5.e9[n5],a5.e21[n5],a5.atr[n5]];
+  const [s9,s21,rsi1]=[a1.e9[n1],a1.e21[n1],a1.rsi[n1]];
+  if ([h9,h21,h200,p9,p21,p50,m9,m21,atr,s9,s21,rsi1].some(v=>v==null || !Number.isFinite(v)) || !atr || atr<=0)
+    throw new Error("Indikatoret MT5 nuk jane te plote.");
+  const h1Dir: 1|-1|0 = ch.close>h200! && h9!>h21! ? 1 : ch.close<h200! && h9!<h21! ? -1 : 0;
+  const m15Buy=c15.close>p50! && p9!>p21!, m15Sell=c15.close<p50! && p9!<p21!;
+  const prior=m5.slice(Math.max(0,n5-12),n5);
+  const priorHigh=Math.max(...prior.map(x=>x.high)), priorLow=Math.min(...prior.map(x=>x.low));
+  const body=Math.abs(c5.close-c5.open);
+  const touchedBuy=m5.slice(Math.max(0,n5-4),n5).some(x=>x.low<=m21!+atr*0.2);
+  const touchedSell=m5.slice(Math.max(0,n5-4),n5).some(x=>x.high>=m21!-atr*0.2);
+  const buyPull=touchedBuy && c5.close>m9! && c5.close>c5.open;
+  const sellPull=touchedSell && c5.close<m9! && c5.close<c5.open;
+  const buyBreak=c5.close>priorHigh && c5.close>m9! && c5.close>m21! && body>=atr*0.25;
+  const sellBreak=c5.close<priorLow && c5.close<m9! && c5.close<m21! && body>=atr*0.25;
+  const m1Buy=c1.close>s9! && s9!>s21! && rsi1!>=50 && rsi1!<=75;
+  const m1Sell=c1.close<s9! && s9!<s21! && rsi1!<=50 && rsi1!>=25;
+  let signal: TradeSignal="WAIT", confidence=0, setup="WAIT: Nuk ka ende setup te vlefshem.";
+  if(h1Dir===1 && m15Buy && m1Buy && (buyPull||buyBreak)){
+    signal="BUY"; setup=buyBreak?"Breakout bullish M5":"Pullback bullish M5"; confidence=buyBreak?87:85;
+  } else if(h1Dir===-1 && m15Sell && m1Sell && (sellPull||sellBreak)){
+    signal="SELL"; setup=sellBreak?"Breakout bearish M5":"Pullback bearish M5"; confidence=sellBreak?87:85;
+  } else if(h1Dir===0) setup="WAIT: H1 nuk ka drejtim te qarte.";
+  else if(h1Dir===1 && !m15Buy) setup="WAIT: M15 nuk konfirmon trendin bullish te H1.";
+  else if(h1Dir===-1 && !m15Sell) setup="WAIT: M15 nuk konfirmon trendin bearish te H1.";
+  else if(h1Dir===1 && !m1Buy) setup="WAIT: M1 nuk konfirmon momentumin BUY.";
+  else if(h1Dir===-1 && !m1Sell) setup="WAIT: M1 nuk konfirmon momentumin SELL.";
+  const distance=atr*1.5, direction=signal==="BUY"?1:signal==="SELL"?-1:0, entry=c5.close;
+  const sl=direction?roundPrice(entry-direction*distance):null;
+  const tp1=direction?roundPrice(entry+direction*distance):null;
+  const tp2=direction?roundPrice(entry+direction*distance*2):null;
+  return {signal,action:signal,price:roundPrice(entry),confidence,stopLoss:sl,takeProfit1:tp1,takeProfit2:tp2,
+    takeProfit:tp2,riskReward:direction?2:0,rsi:roundIndicator(a5.rsi[n5]),ema9:roundIndicator(m9),
+    ema21:roundIndicator(m21),ema200:roundIndicator(a5.e200[n5]),atr:roundIndicator(atr),
+    reason:signal==="WAIT"?setup:`${signal}: ${setup}; H1 drejtimi, M15 konfirmimi, M5 setup dhe M1 momentum. SL=1.5 ATR, TP1=1R, TP2=2R.`,
+    timestamp:c5.datetime,signalAt:(_index:number)=>signal};
+}
