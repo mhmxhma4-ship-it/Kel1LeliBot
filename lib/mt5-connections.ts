@@ -65,14 +65,29 @@ export async function saveMT5Connection(connection: MT5Connection): Promise<void
     throw new MT5TerminalOwnershipConflict();
   }
 
-  await request("mt5_connections?on_conflict=access_code_id", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({
-      ...connection,
-      updated_at: new Date().toISOString(),
-    }),
-  });
+  try {
+    await request("mt5_connections?on_conflict=access_code_id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({
+        ...connection,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+  } catch (saveError) {
+    // Close the race where another request claims this terminal between the
+    // ownership check above and the insert/upsert.
+    const check = await request(
+      `mt5_connections?terminal_id=eq.${encodeURIComponent(connection.terminal_id)}&select=access_code_id&limit=1`
+    ).catch(() => null);
+    const rows = check
+      ? await check.json().catch(() => []) as Array<{ access_code_id: string }>
+      : [];
+    if (rows[0] && rows[0].access_code_id !== connection.access_code_id) {
+      throw new MT5TerminalOwnershipConflict();
+    }
+    throw saveError;
+  }
 }
 
 export async function deleteMT5Connection(accessCodeId: string): Promise<void> {
