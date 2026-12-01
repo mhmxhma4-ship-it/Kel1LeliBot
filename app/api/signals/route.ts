@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import webpush from "web-push";
 
-import { analyzeCandles, analyzeHybridStrategy, Candle } from "@/lib/strategy";
+import { analyzeCandles, analyzeHybridStrategy } from "@/lib/strategy";
+import type { Candle } from "@/lib/strategy";
 import {
   analyzeMultiTimeframe,
   Timeframe,
@@ -17,8 +18,6 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const COOKIE_NAME = "keli_access";
-
-const TIMEFRAMES: Timeframe[] = ["M5", "M15", "H1", "H4"];
 
 function collectSymbolRows(value: any, depth = 0): any[] {
   if (depth > 5 || value == null) return [];
@@ -277,10 +276,7 @@ export async function GET(request: NextRequest) {
     const smcCandles = toSMCCandles(m5Candles);
     const smc = analyzeSMC(smcCandles);
 
-    const warnings = [
-      ...multiTimeframe.warnings,
-      ...fetchErrors,
-    ];
+    const warnings = [...fetchErrors];
 
     const rawLatestCandleAt = m5Candles[m5Candles.length - 1].datetime;
     // Normalize provider timestamps without an offset to explicit UTC ISO.
