@@ -36,7 +36,7 @@ function isGoldSymbol(value: unknown): boolean {
 }
 
 function resolveGoldSymbol(rows: any[]): any | null {
-  const valid = rows.filter((item) => symbolNameOf(item));
+  const valid = rows.filter((item) => symbolNameOf(item) && item.exist !== false);
   return valid.find((item) => symbolNameOf(item).toUpperCase() === SYMBOL) ??
     valid.find((item) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ??
     valid.find((item) => symbolNameOf(item).toUpperCase() === "GOLD") ??
