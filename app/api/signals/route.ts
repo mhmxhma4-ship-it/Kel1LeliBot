@@ -101,7 +101,7 @@ async function fetchTimeframe(
   // Cache each timeframe for 90 seconds so repeated dashboard polling
   // does not spend four Twelve Data credits on every request.
   const response = await fetch(url.toString(), {
-    next: { revalidate: 90 },
+    next: { revalidate: 30 },
   });
 
   const data = await response.json();
@@ -142,7 +142,7 @@ async function fetchGoldLivePrice(): Promise<GoldPriceResult> {
   const response = await fetch(
     "https://api.gold-api.com/price/XAU",
     {
-      next: { revalidate: 30 },
+      next: { revalidate: 5 },
       signal: AbortSignal.timeout(8000),
     }
   );
