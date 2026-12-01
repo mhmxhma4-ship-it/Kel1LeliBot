@@ -49,15 +49,24 @@ function fail(message: string, status = 400) {
   return NextResponse.json({ success: false, placed: false, message }, { status });
 }
 
-async function claimTrade(signal: string, latestCandleAt: string, accessId: string, reentryKey: string | null): Promise<boolean> {
+function tradeClaimIdentity(signal: string, accessId: string, reentryKey: string | null) {
+  return {
+    p_symbol: "KELILELIBOT:" + accessId + ":XAUUSD" + (reentryKey ? ":REENTRY:" + reentryKey : ""),
+    p_signal: reentryKey ? "REENTRY" : signal,
+  };
+}
+
+async function callTradeClaimRpc(
+  functionName: "madarabot_claim_new_signal" | "madarabot_release_trade_claim",
+  payload: Record<string, string>
+): Promise<any> {
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceKey) {
     throw new Error("Auto Trading kerkon SUPABASE_URL dhe SUPABASE_SERVICE_ROLE_KEY per te bllokuar urdhrat e dyfishte.");
   }
-
   const response = await fetch(
-    `${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/madarabot_claim_new_signal`,
+    `${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/${functionName}`,
     {
       method: "POST",
       headers: {
@@ -65,20 +74,30 @@ async function claimTrade(signal: string, latestCandleAt: string, accessId: stri
         Authorization: `Bearer ${serviceKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        p_symbol: "KELILELIBOT:" + accessId + ":XAUUSD" + (reentryKey ? ":REENTRY:" + reentryKey : ""),
-        p_signal: reentryKey ? "REENTRY" : signal,
-        p_latest_candle_at: latestCandleAt,
-      }),
+      body: JSON.stringify(payload),
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     }
   );
-
   if (!response.ok) {
-    throw new Error("Nuk u verifikua mbrojtja kunder urdhrave te dyfishte ne Supabase.");
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Supabase nuk konfirmoi ${functionName} (${response.status}): ${detail.slice(0, 240)}`);
   }
   return response.json();
+}
+
+async function claimTrade(signal: string, latestCandleAt: string, accessId: string, reentryKey: string | null): Promise<boolean> {
+  return Boolean(await callTradeClaimRpc("madarabot_claim_new_signal", {
+    ...tradeClaimIdentity(signal, accessId, reentryKey),
+    p_latest_candle_at: latestCandleAt,
+  }));
+}
+
+async function releaseTradeClaim(signal: string, latestCandleAt: string, accessId: string, reentryKey: string | null): Promise<void> {
+  await callTradeClaimRpc("madarabot_release_trade_claim", {
+    ...tradeClaimIdentity(signal, accessId, reentryKey),
+    p_latest_candle_at: latestCandleAt,
+  });
 }
 
 function roundToDigits(value: number, digits: number) {
@@ -270,9 +289,19 @@ export async function POST(request: NextRequest) {
     }, terminalId);
 
     const returnedCode = Number(result?.returnedCode);
+    if (!Number.isFinite(returnedCode)) {
+      // The response is ambiguous: keep the claim so a timeout/partial response
+      // cannot cause a second order if MT5 actually accepted the first one.
+      return fail("MT5 nuk ktheu kod konfirmimi per OrderSend. Tentimi u mbajt i bllokuar per te shmangur nje urdher te dyfishte; kontrollo pozicionet MT5.", 503);
+    }
     if (returnedCode !== 10009 && returnedCode !== 10008) {
       const description = String(result?.returnedCodeDescription || result?.returnedStringCode || "MT5 nuk e pranoi urdhrin.");
-      return fail(`OrderSend u refuzua (${returnedCode || "pa kod"}): ${description}`, 502);
+      try {
+        await releaseTradeClaim(signal, latestCandleAt, accessId, reentryAfterTicket ? String(reentryAfterTicket) : null);
+      } catch {
+        return fail(`OrderSend u refuzua (${returnedCode}): ${description}. Nuk u lirua bllokimi ne Supabase, prandaj tentimi tjeter nuk do te lejohet ende.`, 503);
+      }
+      return fail(`OrderSend u refuzua (${returnedCode}): ${description}. Mund te provohet perseri ne te njejtin qiri M5.`, 502);
     }
 
     return NextResponse.json({
