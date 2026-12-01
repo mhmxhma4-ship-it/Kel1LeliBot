@@ -186,19 +186,31 @@ export async function POST(request: NextRequest) {
       return fail(`Loti ${volume} nuk lejohet per XAUUSD. Minimumi: ${minVolume}, maksimumi: ${maxVolume}, hapi: ${volumeStep}.`, 409);
     }
 
-    const bid = Number(symbolInfo.bid);
-    const ask = Number(symbolInfo.ask);
+    // SymbolParamsMany is for contract specifications, not a guaranteed live quote.
+    // Read the latest broker tick immediately before placing the order.
+    const tick = await metaRpc("/SymbolInfoTick", { symbol: brokerSymbol }, terminalId);
+    const bid = Number(tick?.bid ?? tick?.Bid);
+    const ask = Number(tick?.ask ?? tick?.Ask);
+    const tickTime = Number(tick?.time_msc ?? tick?.timeMsc ?? tick?.time ?? tick?.Time ?? 0);
+    const tickTimeMs = tickTime > 1e12 ? tickTime : tickTime > 0 ? tickTime * 1000 : 0;
+    const tickAgeMs = tickTimeMs > 0 ? Date.now() - tickTimeMs : Number.POSITIVE_INFINITY;
     const point = Number(symbolInfo.point);
     const digits = Number(symbolInfo.digits);
     const stopsLevel = Number(symbolInfo.tradeStopsLevel ?? 0);
-    if (![bid, ask, point, digits].every(Number.isFinite) || bid <= 0 || ask <= 0 || point <= 0) {
+    if (![bid, ask, point, digits].every(Number.isFinite) || bid <= 0 || ask <= 0 || ask < bid || point <= 0) {
       return fail(
-        `MetaRPC ktheu te dhena jo valide per ${brokerSymbol}: Bid=${bid}, Ask=${ask}, Point=${point}, Digits=${digits}, VolumeMin=${minVolume}, VolumeStep=${volumeStep}. Kontrollo nese tregu eshte i hapur dhe simboli eshte i sinkronizuar ne MT5.`,
+        `MetaRPC nuk ktheu tick te vlefshem per ${brokerSymbol}: Bid=${bid}, Ask=${ask}. Urdhri nuk u dergua.`,
+        503
+      );
+    }
+    if (!Number.isFinite(tickAgeMs) || tickAgeMs < -5000 || tickAgeMs > 10000) {
+      return fail(
+        `Cmimi i MT5 per ${brokerSymbol} eshte i vjeter ose pa timestamp te vlefshem (mosha: ${Number.isFinite(tickAgeMs) ? Math.round(tickAgeMs / 1000) + "s" : "unknown"}). Urdhri u ndal per siguri.`,
         503
       );
     }
 
-    // Recalculate SL/TP from the live MT5 quote because the M5 signal close can be behind the current price.
+    // Recalculate SL/TP from the freshest broker tick, never from cached symbol specs.
     const minDistance = Math.max(0, stopsLevel) * point;
     const riskDistance = Math.max(atrInput * 1.5, minDistance + point);
     const entryPrice = signal === "BUY" ? ask : bid;
