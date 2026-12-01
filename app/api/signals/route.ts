@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import webpush from "web-push";
 
-import { analyzeCandles, parseCandles } from "@/lib/strategy";
+import { analyzeCandles, analyzeHybridStrategy, Candle } from "@/lib/strategy";
 import {
   analyzeMultiTimeframe,
   Timeframe,
@@ -19,13 +19,6 @@ export const revalidate = 0;
 const COOKIE_NAME = "keli_access";
 
 const TIMEFRAMES: Timeframe[] = ["M5", "M15", "H1", "H4"];
-
-const INTERVALS: Record<Timeframe, string> = {
-  M5: "5min",
-  M15: "15min",
-  H1: "1h",
-  H4: "4h",
-};
 
 function collectSymbolRows(value: any, depth = 0): any[] {
   if (depth > 5 || value == null) return [];
@@ -176,243 +169,54 @@ function hasValidSession(request: NextRequest): boolean {
 }
 
 /* ---------------------------------
-   TWELVE DATA - HISTORICAL CANDLES
+   MT5 / METARPC - HISTORICAL CANDLES
 ---------------------------------- */
 
-async function fetchTimeframe(
-  timeframe: Timeframe,
-  apiKey: string
-) {
-  const url = new URL(
-    "https://api.twelvedata.com/time_series"
-  );
-
-  url.searchParams.set("symbol", "XAU/USD");
-  url.searchParams.set("interval", INTERVALS[timeframe]);
-  url.searchParams.set("outputsize", "500");
-  // Use UTC explicitly so M5 candle timestamps match the MT5 trade API clock.
-  url.searchParams.set("timezone", "UTC");
-  url.searchParams.set("apikey", apiKey);
-
-  // Cache each timeframe for 90 seconds so repeated dashboard polling
-  // does not spend four Twelve Data credits on every request.
-  const response = await fetch(url.toString(), {
-    next: { revalidate: 30 },
-  });
-
-  const data = await response.json();
-
-  if (
-    !response.ok ||
-    data.status === "error" ||
-    data.code ||
-    !Array.isArray(data.values)
-  ) {
-    throw new Error(
-      `${timeframe}: ${
-        data.message ||
-        "Nuk u moren te dhenat nga Twelve Data."
-      }`
-    );
-  }
-
-  const candles = parseCandles(data.values);
-
-  if (candles.length < 220) {
-    throw new Error(
-      `${timeframe}: U moren ${candles.length} qirinj. Nevojiten 220.`
-    );
-  }
-
-  return candles.sort(
-    (a, b) =>
-      Date.parse(a.datetime) - Date.parse(b.datetime)
-  );
+function extractPriceBars(raw: any): any[] {
+  const values=[raw?.bars,raw?.Bars,raw?.priceBars,raw?.rates,raw?.Rates,raw?.items,
+    raw?.data?.bars,raw?.data?.Bars,raw?.data?.rates,raw?.data?.Rates,raw?.data?.items,
+    raw?.data,raw?.result?.bars,raw?.result?.Bars,raw?.result?.rates,raw];
+  return values.find(Array.isArray) ?? [];
 }
-
-function toSMCCandles(
-  candles: Awaited<ReturnType<typeof fetchTimeframe>>
-): SMCCandle[] {
-  return candles.map((candle) => ({
-    time: Date.parse(candle.datetime),
-    open: candle.open,
-    high: candle.high,
-    low: candle.low,
-    close: candle.close,
-    volume: candle.volume,
-  }));
+function utcIso(value:any):string|null {
+  if(typeof value==="number"&&Number.isFinite(value)&&value>0){
+    const d=new Date(value>1e12?value:value*1000); return Number.isNaN(d.getTime())?null:d.toISOString();
+  }
+  if(typeof value==="string"&&value.trim()){
+    const s=value.trim(), zoned=/(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(s);
+    const d=new Date(zoned?s:(s.includes(" ")?s.replace(" ","T"):s)+"Z");
+    return Number.isNaN(d.getTime())?null:d.toISOString();
+  }
+  return null;
 }
-
-/* ---------------------------------
-   MADARABOT PUSH NOTIFICATIONS
----------------------------------- */
-
-function configurePush() {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT;
-
-  if (!publicKey || !privateKey || !subject) {
-    return false;
+const MT5_FRAMES=["M1","M5","M15","H1","H4"] as const;
+type MT5Frame=typeof MT5_FRAMES[number];
+const MT5_CODES:Record<MT5Frame,number>={M1:1,M5:5,M15:15,H1:16385,H4:16388};
+const FRAME_MS:Record<MT5Frame,number>={M1:60000,M5:300000,M15:900000,H1:3600000,H4:14400000};
+function normalizeMT5Bars(raw:any,frame:MT5Frame):Candle[]{
+  const duration=FRAME_MS[frame], out:Candle[]=[];
+  for(const row of extractPriceBars(raw)){
+    if(!row||typeof row!=="object")continue;
+    const datetime=utcIso(row.timeUtc??row.time_utc??row.TimeUtc??row.time??row.Time??row.datetime??row.dateTime??row.timestamp);
+    const open=Number(row.open??row.Open),high=Number(row.high??row.High),low=Number(row.low??row.Low),close=Number(row.close??row.Close);
+    const volume=Number(row.tickVolume??row.tick_volume??row.realVolume??row.volume??row.Volume);
+    if(!datetime||![open,high,low,close].every(Number.isFinite)||open<=0||high<=0||low<=0||close<=0||
+      high<Math.max(open,close,low)||low>Math.min(open,close,high))continue;
+    if(Date.parse(datetime)+duration>Date.now())continue;
+    out.push({datetime,open,high,low,close,...(Number.isFinite(volume)&&volume>=0?{volume}:{})});
   }
-
-  webpush.setVapidDetails(subject, publicKey, privateKey);
-  return true;
+  const unique=new Map<string,Candle>(); for(const c of out)unique.set(c.datetime,c);
+  return [...unique.values()].sort((a,b)=>Date.parse(a.datetime)-Date.parse(b.datetime));
 }
-
-async function claimNewSignal(
-  symbol: string,
-  signal: string,
-  latestCandleAt: string
-): Promise<boolean> {
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !serviceKey) {
-    console.error("MadaraBot Push: Mungojne variablat Supabase.");
-    return false;
-  }
-
-  const response = await fetch(
-    `${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/madarabot_claim_new_signal`,
-    {
-      method: "POST",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        p_symbol: symbol,
-        p_signal: signal,
-        p_latest_candle_at: latestCandleAt,
-      }),
-      cache: "no-store",
-    }
-  );
-
-  if (!response.ok) {
-    console.error(
-      "MadaraBot Push claim error:",
-      await response.text()
-    );
-    return false;
-  }
-
-  return response.json();
+async function fetchMT5Timeframe(frame:MT5Frame,symbol:string,terminalId:string):Promise<Candle[]>{
+  const to=new Date(),from=new Date(to.getTime()-FRAME_MS[frame]*280);
+  const raw=await metaRpc("/PriceHistory",{symbol,from:from.toISOString(),to:to.toISOString(),timeFrame:MT5_CODES[frame]},terminalId);
+  const candles=normalizeMT5Bars(raw,frame);
+  if(candles.length<220)throw new Error(`${frame}: MT5 ktheu ${candles.length} qirinj te mbyllur; nevojiten 220.`);
+  return candles;
 }
-
-async function sendSignalPush(
-  signal: string,
-  price: number | null,
-  confidence: number | null,
-  latestCandleAt: string
-) {
-  if (signal !== "BUY" && signal !== "SELL") return;
-
-  if (!configurePush()) {
-    console.warn("MadaraBot Push: VAPID keys mungojne.");
-    return;
-  }
-
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !serviceKey) {
-    console.error("MadaraBot Push: Supabase nuk eshte konfiguruar.");
-    return;
-  }
-
-  try {
-    const isNewSignal = await claimNewSignal(
-      "XAU/USD",
-      signal,
-      latestCandleAt
-    );
-
-    if (!isNewSignal) return;
-
-    const subscriptionsResponse = await fetch(
-      `${supabaseUrl.replace(/\/$/, "")}/rest/v1/push_subscriptions?select=subscription,endpoint`,
-      {
-        headers: {
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-        },
-        cache: "no-store",
-      }
-    );
-
-    if (!subscriptionsResponse.ok) {
-      console.error(
-        "MadaraBot Push subscriptions error:",
-        await subscriptionsResponse.text()
-      );
-      return;
-    }
-
-    const subscriptions = await subscriptionsResponse.json();
-
-    const title =
-      signal === "BUY"
-        ? "🟢 MadaraBot – BUY SIGNAL"
-        : "🔴 MadaraBot – SELL SIGNAL";
-
-    const payload = JSON.stringify({
-      title,
-      body: [
-        "XAU/USD",
-        price != null ? `Cmimi: $${price}` : null,
-        confidence != null ? `Confidence: ${confidence}%` : null,
-        "Hap MadaraBot per detaje.",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      tag: `madarabot-${signal}-${latestCandleAt}`,
-      url: "/",
-    });
-
-    await Promise.allSettled(
-      subscriptions.map(
-        async (item: {
-          endpoint: string;
-          subscription: webpush.PushSubscription;
-        }) => {
-          try {
-            await webpush.sendNotification(
-              item.subscription,
-              payload
-            );
-          } catch (error: unknown) {
-            const statusCode =
-              typeof error === "object" &&
-              error !== null &&
-              "statusCode" in error
-                ? Number(error.statusCode)
-                : 0;
-
-            if (statusCode === 404 || statusCode === 410) {
-              await fetch(
-                `${supabaseUrl.replace(/\/$/, "")}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(item.endpoint)}`,
-                {
-                  method: "DELETE",
-                  headers: {
-                    apikey: serviceKey,
-                    Authorization: `Bearer ${serviceKey}`,
-                  },
-                  cache: "no-store",
-                }
-              );
-            } else {
-              console.error("MadaraBot Push send error:", error);
-            }
-          }
-        }
-      )
-    );
-  } catch (error) {
-    console.error("MadaraBot Push error:", error);
-  }
+function toSMCCandles(candles:Candle[]):SMCCandle[]{
+  return candles.map(c=>({time:Date.parse(c.datetime),open:c.open,high:c.high,low:c.low,close:c.close,volume:c.volume}));
 }
 
 /* ---------------------------------
@@ -427,18 +231,6 @@ export async function GET(request: NextRequest) {
           "Duhet nje kod aktiv per te pare sinjalet.",
       },
       { status: 401 }
-    );
-  }
-
-  const apiKey = process.env.TWELVE_DATA_API_KEY;
-
-  if (!apiKey) {
-    return NextResponse.json(
-      {
-        error:
-          "Mungon TWELVE_DATA_API_KEY ne variablat e mjedisit.",
-      },
-      { status: 503 }
     );
   }
 
@@ -459,61 +251,26 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Only the live quote changes source. Historical candles and every strategy
-    // calculation below remain exactly as before.
+    // Live quote and OHLC history are fetched from the same user-owned MT5 terminal.
     const livePrice = await fetchMT5GoldQuote(mt5Connection.terminal_id);
-
-    const results = await Promise.allSettled(
-      TIMEFRAMES.map((timeframe) =>
-        fetchTimeframe(timeframe, apiKey)
-      )
-    );
-
-    const candlesByTimeframe = {
-      M5: [],
-      M15: [],
-      H1: [],
-      H4: [],
-    } as Record<
-      Timeframe,
-      Awaited<ReturnType<typeof fetchTimeframe>>
-    >;
-
-    const fetchErrors: string[] = [];
-
-    results.forEach((result, index) => {
-      const timeframe = TIMEFRAMES[index];
-
-      if (result.status === "fulfilled") {
-        candlesByTimeframe[timeframe] = result.value;
-      } else {
-        fetchErrors.push(
-          result.reason instanceof Error
-            ? result.reason.message
-            : `${timeframe}: Gabim gjate marrjes se te dhenave.`
-        );
-      }
+    const results = await Promise.allSettled(MT5_FRAMES.map(frame =>
+      fetchMT5Timeframe(frame,livePrice.symbol,mt5Connection.terminal_id)));
+    const candlesByMT5Frame:Record<MT5Frame,Candle[]>={M1:[],M5:[],M15:[],H1:[],H4:[]};
+    const fetchErrors:string[]=[];
+    results.forEach((result,index)=>{
+      const frame=MT5_FRAMES[index];
+      if(result.status==="fulfilled")candlesByMT5Frame[frame]=result.value;
+      else fetchErrors.push(result.reason instanceof Error?result.reason.message:`${frame}: Gabim gjate marrjes se historikut MT5.`);
     });
-
-    const multiTimeframe = analyzeMultiTimeframe(
-      candlesByTimeframe
-    );
-
-    const m5Candles = candlesByTimeframe.M5;
-
-    if (m5Candles.length < 220) {
-      return NextResponse.json(
-        {
-          error:
-            fetchErrors.join(" | ") ||
-            "Nuk ka mjaftueshem te dhena per M5.",
-          multiTimeframe,
-        },
-        { status: 502 }
-      );
+    const candlesByTimeframe={M5:candlesByMT5Frame.M5,M15:candlesByMT5Frame.M15,H1:candlesByMT5Frame.H1,H4:candlesByMT5Frame.H4} as Record<Timeframe,Candle[]>;
+    const multiTimeframe=analyzeMultiTimeframe(candlesByTimeframe);
+    const m5Candles=candlesByMT5Frame.M5;
+    if([candlesByMT5Frame.M1,candlesByMT5Frame.M5,candlesByMT5Frame.M15,candlesByMT5Frame.H1].some(c=>c.length<220)){
+      return NextResponse.json({error:fetchErrors.join(" | ")||"MT5 nuk ktheu histori te mjaftueshme te mbyllur per M1/M5/M15/H1.",multiTimeframe,
+        candlesReceived:{M1:candlesByMT5Frame.M1.length,M5:m5Candles.length,M15:candlesByMT5Frame.M15.length,H1:candlesByMT5Frame.H1.length,H4:candlesByMT5Frame.H4.length}},{status:502});
     }
-
-    const baseResult = analyzeCandles(m5Candles);
+    const baseResult=analyzeCandles(m5Candles);
+    const strategyResult=analyzeHybridStrategy({M1:candlesByMT5Frame.M1,M5:m5Candles,M15:candlesByMT5Frame.M15,H1:candlesByMT5Frame.H1});
 
     const displayedPrice = livePrice.price;
 
@@ -542,14 +299,14 @@ export async function GET(request: NextRequest) {
       ask: roundToTwo(livePrice.ask),
       brokerSymbol: livePrice.symbol,
 
-      signal: multiTimeframe.signal,
-      confidence: multiTimeframe.confidence,
-      reason: multiTimeframe.reason,
+      signal: strategyResult.signal,
+      confidence: strategyResult.confidence,
+      reason: strategyResult.reason,
 
-      stopLoss: roundToTwo(baseResult.stopLoss),
-      takeProfit1: roundToTwo(baseResult.takeProfit1),
-      takeProfit2: roundToTwo(baseResult.takeProfit2),
-      takeProfit: roundToTwo(baseResult.takeProfit),
+      stopLoss: roundToTwo(strategyResult.stopLoss),
+      takeProfit1: roundToTwo(strategyResult.takeProfit1),
+      takeProfit2: roundToTwo(strategyResult.takeProfit2),
+      takeProfit: roundToTwo(strategyResult.takeProfit),
 
       ema9: roundToTwo(baseResult.ema9),
       ema21: roundToTwo(baseResult.ema21),
@@ -557,13 +314,13 @@ export async function GET(request: NextRequest) {
       rsi: roundToTwo(baseResult.rsi),
       atr: roundToTwo(baseResult.atr),
 
-      trend: multiTimeframe.trend,
+      trend: strategyResult.signal === "BUY" ? "BULLISH" : strategyResult.signal === "SELL" ? "BEARISH" : multiTimeframe.trend,
       alignment: multiTimeframe.alignment,
-      confirmations: multiTimeframe.confirmations,
+      confirmations: ["H1 directional filter","M15 trend confirmation","M5 pullback/breakout setup","M1 momentum trigger"],
       warnings,
 
       timeframes: multiTimeframe.timeframes,
-      entry: multiTimeframe.entry,
+      entry: { ...multiTimeframe.entry, signal: strategyResult.signal, price: strategyResult.price, confidence: strategyResult.confidence, reason: strategyResult.reason, timestamp: strategyResult.timestamp },
 
       priceSource: "MT5",
       livePriceUpdatedAt: livePrice.updatedAt,
@@ -584,10 +341,11 @@ export async function GET(request: NextRequest) {
       },
 
       candlesReceived: {
-        M5: candlesByTimeframe.M5.length,
-        M15: candlesByTimeframe.M15.length,
-        H1: candlesByTimeframe.H1.length,
-        H4: candlesByTimeframe.H4.length,
+        M1: candlesByMT5Frame.M1.length,
+        M5: candlesByMT5Frame.M5.length,
+        M15: candlesByMT5Frame.M15.length,
+        H1: candlesByMT5Frame.H1.length,
+        H4: candlesByMT5Frame.H4.length,
       },
 
       interval: "multi-timeframe",
@@ -597,9 +355,9 @@ export async function GET(request: NextRequest) {
 
     // Dergo njoftim vetem kur sinjali BUY/SELL eshte i ri.
     await sendSignalPush(
-      String(multiTimeframe.signal),
+      String(strategyResult.signal),
       roundToTwo(displayedPrice),
-      roundToTwo(multiTimeframe.confidence),
+      roundToTwo(strategyResult.confidence),
       latestCandleAt
     );
 
