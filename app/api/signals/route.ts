@@ -9,6 +9,9 @@ import {
   Timeframe,
 } from "@/lib/multi-timeframe";
 import { analyzeSMC, SMCCandle } from "@/lib/smc";
+import { getKeliAccessId } from "@/lib/mt5-auth";
+import { getMT5Connection } from "@/lib/mt5-connections";
+import { metaRpc } from "@/lib/metarpc";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -24,10 +27,103 @@ const INTERVALS: Record<Timeframe, string> = {
   H4: "4h",
 };
 
-type GoldPriceResult = {
+function collectSymbolRows(value: any, depth = 0): any[] {
+  if (depth > 5 || value == null) return [];
+  if (Array.isArray(value)) {
+    if (value.some((item) => item && typeof item === "object" &&
+      ["name", "symbol", "symbolName"].some((key) => typeof item[key] === "string"))) return value;
+    return value.flatMap((item) => collectSymbolRows(item, depth + 1));
+  }
+  if (typeof value !== "object") return [];
+  for (const key of ["symbolInfos", "symbolInfosList", "symbols", "items", "results", "data"]) {
+    if (value[key] != null) {
+      const found = collectSymbolRows(value[key], depth + 1);
+      if (found.length) return found;
+    }
+  }
+  return [];
+}
+
+function symbolNameOf(item: any): string {
+  return String(item?.name ?? item?.symbolName ?? item?.symbol ?? item?.Name ?? "").trim();
+}
+
+function resolveGoldSymbol(rows: any[]): any | null {
+  const valid = rows.filter((item) => symbolNameOf(item));
+  return valid.find((item) => symbolNameOf(item).toUpperCase() === "XAUUSD") ??
+    valid.find((item) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ??
+    valid.find((item) => symbolNameOf(item).toUpperCase() === "GOLD") ??
+    valid.find((item) => /^GOLD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ?? null;
+}
+
+type MT5GoldQuote = {
   price: number;
-  updatedAt: string | null;
+  bid: number;
+  ask: number;
+  symbol: string;
+  updatedAt: string;
 };
+
+async function fetchMT5GoldQuote(terminalId: string): Promise<MT5GoldQuote> {
+  const symbolRows: any[] = [];
+  for (const candidate of ["XAUUSD", "XAUUSD.s", "GOLD"]) {
+    try {
+      const response = await metaRpc("/SymbolParamsMany", { symbolName: candidate }, terminalId);
+      symbolRows.push(...collectSymbolRows(response));
+    } catch {
+      // Continue: brokers use different names for the same gold instrument.
+    }
+  }
+
+  if (!resolveGoldSymbol(symbolRows)) {
+    const inventory = await metaRpc("/SymbolParamsMany", {}, terminalId);
+    symbolRows.push(...collectSymbolRows(inventory));
+  }
+
+  const symbolInfo = resolveGoldSymbol(symbolRows);
+  if (!symbolInfo || symbolInfo.exist === false) {
+    const available = symbolRows.map(symbolNameOf).filter((name) => /XAU|GOLD/i.test(name)).slice(0, 12);
+    throw new Error(
+      available.length
+        ? `MT5 nuk gjeti nje simbol te vlefshem XAUUSD/GOLD. Simbolet e arit te gjetura: ${available.join(", ")}.`
+        : "MT5 nuk gjeti XAUUSD ose GOLD ne instrumentet e brokerit."
+    );
+  }
+
+  const brokerSymbol = symbolNameOf(symbolInfo);
+  const selected = await metaRpc("/SymbolSelect", { symbol: brokerSymbol, select: true }, terminalId);
+  if (selected?.success === false) {
+    throw new Error(`MT5 nuk arriti te aktivizoje ${brokerSymbol} ne Market Watch.`);
+  }
+
+  const tick = await metaRpc("/SymbolInfoTick", { symbol: brokerSymbol }, terminalId);
+  const bid = Number(tick?.bid ?? tick?.Bid);
+  const ask = Number(tick?.ask ?? tick?.Ask);
+  const tickTime = Number(tick?.time_msc || tick?.timeMsc || tick?.time || tick?.Time || 0);
+  const tickTimeMs = tickTime > 1e12 ? tickTime : tickTime > 0 ? tickTime * 1000 : 0;
+  const rawTickAgeMs = tickTimeMs > 0 ? Date.now() - tickTimeMs : Number.POSITIVE_INFINITY;
+  const brokerClockOffsetMs = Number.isFinite(rawTickAgeMs)
+    ? Math.round(rawTickAgeMs / (15 * 60 * 1000)) * (15 * 60 * 1000)
+    : 0;
+  const tickAgeMs = rawTickAgeMs - brokerClockOffsetMs;
+
+  if (![bid, ask].every(Number.isFinite) || bid <= 0 || ask <= 0 || ask < bid) {
+    throw new Error(`MT5 nuk ktheu Bid/Ask te vlefshem per ${brokerSymbol}.`);
+  }
+  if (!Number.isFinite(tickAgeMs) || tickAgeMs < -5000 || tickAgeMs > 10000) {
+    throw new Error(
+      `Cmimi i MT5 per ${brokerSymbol} eshte i vjeter ose pa timestamp te vlefshem. Mosha: ${Number.isFinite(tickAgeMs) ? Math.round(tickAgeMs / 1000) + "s" : "unknown"}.`
+    );
+  }
+
+  return {
+    price: (bid + ask) / 2,
+    bid,
+    ask,
+    symbol: brokerSymbol,
+    updatedAt: new Date().toISOString(),
+  };
+}
 
 function roundToTwo(
   value: number | null | undefined
@@ -132,44 +228,6 @@ async function fetchTimeframe(
     (a, b) =>
       Date.parse(a.datetime) - Date.parse(b.datetime)
   );
-}
-
-/* ---------------------------------
-   GOLD API - LIVE XAU/USD PRICE
----------------------------------- */
-
-async function fetchGoldLivePrice(): Promise<GoldPriceResult> {
-  const response = await fetch(
-    "https://api.gold-api.com/price/XAU",
-    {
-      next: { revalidate: 5 },
-      signal: AbortSignal.timeout(8000),
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error(
-      `Gold API u pergjigj me status ${response.status}.`
-    );
-  }
-
-  const data = await response.json();
-
-  const price = Number(data.price);
-
-  if (!Number.isFinite(price) || price <= 0) {
-    throw new Error(
-      "Gold API nuk ktheu nje cmim XAU/USD te vlefshem."
-    );
-  }
-
-  return {
-    price,
-    updatedAt:
-      typeof data.updatedAt === "string"
-        ? data.updatedAt
-        : null,
-  };
 }
 
 function toSMCCandles(
@@ -385,27 +443,31 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Gold API dhe Twelve Data merren paralelisht.
-    const livePricePromise = fetchGoldLivePrice().then(
-      (result) => ({
-        result,
-        error: null as string | null,
-      })
-    ).catch((error: unknown) => ({
-      result: null,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Gold API nuk mund te kontaktohet.",
-    }));
+    const accessId = getKeliAccessId(request.cookies.get(COOKIE_NAME)?.value);
+    if (!accessId) {
+      return NextResponse.json(
+        { error: "Dil dhe hyr perseri me kodin tend te aksesit per te lidhur MT5." },
+        { status: 401 }
+      );
+    }
+
+    const mt5Connection = await getMT5Connection(accessId);
+    if (!mt5Connection) {
+      return NextResponse.json(
+        { error: "Lidh fillimisht llogarine tende MT5. Cmimi live merret vetem nga MT5." },
+        { status: 409 }
+      );
+    }
+
+    // Only the live quote changes source. Historical candles and every strategy
+    // calculation below remain exactly as before.
+    const livePrice = await fetchMT5GoldQuote(mt5Connection.terminal_id);
 
     const results = await Promise.allSettled(
       TIMEFRAMES.map((timeframe) =>
         fetchTimeframe(timeframe, apiKey)
       )
     );
-
-    const livePriceResponse = await livePricePromise;
 
     const candlesByTimeframe = {
       M5: [],
@@ -453,10 +515,7 @@ export async function GET(request: NextRequest) {
 
     const baseResult = analyzeCandles(m5Candles);
 
-    // Nese Gold API deshton, perdorim close e qiririt te fundit.
-    const livePrice = livePriceResponse.result;
-    const displayedPrice =
-      livePrice?.price ?? baseResult.price;
+    const displayedPrice = livePrice.price;
 
     const smcCandles = toSMCCandles(m5Candles);
     const smc = analyzeSMC(smcCandles);
@@ -465,12 +524,6 @@ export async function GET(request: NextRequest) {
       ...multiTimeframe.warnings,
       ...fetchErrors,
     ];
-
-    if (livePriceResponse.error) {
-      warnings.push(
-        `Gold API: ${livePriceResponse.error} Po perdoret cmimi i fundit nga Twelve Data.`
-      );
-    }
 
     const rawLatestCandleAt = m5Candles[m5Candles.length - 1].datetime;
     // Normalize provider timestamps without an offset to explicit UTC ISO.
@@ -483,8 +536,11 @@ export async function GET(request: NextRequest) {
 
       ...baseResult,
 
-      // Cmimi kryesor merret nga Gold API.
+      // Cmimi live merret direkt nga Bid/Ask e MT5.
       price: roundToTwo(displayedPrice),
+      bid: roundToTwo(livePrice.bid),
+      ask: roundToTwo(livePrice.ask),
+      brokerSymbol: livePrice.symbol,
 
       signal: multiTimeframe.signal,
       confidence: multiTimeframe.confidence,
@@ -509,11 +565,8 @@ export async function GET(request: NextRequest) {
       timeframes: multiTimeframe.timeframes,
       entry: multiTimeframe.entry,
 
-      priceSource: livePrice
-        ? "Gold API"
-        : "Twelve Data fallback",
-
-      livePriceUpdatedAt: livePrice?.updatedAt ?? null,
+      priceSource: "MT5",
+      livePriceUpdatedAt: livePrice.updatedAt,
 
       smc: {
         ...smc,
