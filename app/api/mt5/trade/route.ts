@@ -132,10 +132,10 @@ export async function POST(request: NextRequest) {
   // cannot shift an otherwise valid M5 candle.
   function parseSignalCandleTime(value: string): number {
     const raw = value.trim();
-    if (/^\\d{10}(?:\\.\\d+)?$/.test(raw)) return Number(raw) * 1000;
-    if (/^\\d{13}$/.test(raw)) return Number(raw);
+    if (/^\d{10}(?:\.\d+)?$/.test(raw)) return Number(raw) * 1000;
+    if (/^\d{13}$/.test(raw)) return Number(raw);
 
-    const hasTimezone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(raw);
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
     const normalized = hasTimezone
       ? raw
       : raw.replace(" ", "T") + "Z";
