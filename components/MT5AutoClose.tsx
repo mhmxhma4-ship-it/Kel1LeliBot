@@ -171,13 +171,12 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       if (data.duplicate !== true) {
         setTradeMessage(data.message || "Kontrolli i sinjalit u krye.");
       }
-      if (data.placed === true) {
+      if (data.placed === true || data.duplicate === true) {
+        // A placed order or an already-processed claim must not be retried
+        // repeatedly during the same candle.
         lastTradeCandleRef.current = candle;
         setReentryAfterTicket(null);
         setReentryReadyAt(null);
-      } else if (reentryAfterTicket === null) {
-        // A normal signal already claimed for this candle must not loop.
-        lastTradeCandleRef.current = candle;
       }
       // If this was a close-triggered re-entry and the API did not place
       // an order, keep its ticket pending instead of silently discarding it.
