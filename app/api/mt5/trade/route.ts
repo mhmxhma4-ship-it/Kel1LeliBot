@@ -193,7 +193,13 @@ export async function POST(request: NextRequest) {
     const ask = Number(tick?.ask ?? tick?.Ask);
     const tickTime = Number(tick?.time_msc ?? tick?.timeMsc ?? tick?.time ?? tick?.Time ?? 0);
     const tickTimeMs = tickTime > 1e12 ? tickTime : tickTime > 0 ? tickTime * 1000 : 0;
-    const tickAgeMs = tickTimeMs > 0 ? Date.now() - tickTimeMs : Number.POSITIVE_INFINITY;
+    // MT5 tick timestamps use broker-server time, which can be ahead of UTC.
+    // Normalize the broker's whole/quarter-hour offset before checking freshness.
+    const rawTickAgeMs = tickTimeMs > 0 ? Date.now() - tickTimeMs : Number.POSITIVE_INFINITY;
+    const brokerClockOffsetMs = Number.isFinite(rawTickAgeMs)
+      ? Math.round(rawTickAgeMs / (15 * 60 * 1000)) * (15 * 60 * 1000)
+      : 0;
+    const tickAgeMs = rawTickAgeMs - brokerClockOffsetMs;
     const point = Number(symbolInfo.point);
     const digits = Number(symbolInfo.digits);
     const stopsLevel = Number(symbolInfo.tradeStopsLevel ?? 0);
