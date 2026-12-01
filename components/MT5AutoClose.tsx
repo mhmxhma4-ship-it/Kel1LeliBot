@@ -113,7 +113,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       });
       const data = await response.json() as MonitorResponse;
       if (!response.ok || !data.success) throw new Error(data.error || `HTTP ${response.status}`);
-      setAccount(data.account || null);
+      if (data.account) setAccount(data.account);
       setPositions(Array.isArray(data.positions) ? data.positions : []);
       const closedBotPosition = data.closed?.find((item) => item.source === "BOT");
       if (closedBotPosition) {
@@ -218,7 +218,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       if (document.visibilityState === "visible") void checkMT5(true);
     };
     tick();
-    const timer = window.setInterval(tick, 10000);
+    const timer = window.setInterval(tick, 1000);
     document.addEventListener("visibilitychange", tick);
     return () => {
       window.clearInterval(timer);
