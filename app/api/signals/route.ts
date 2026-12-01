@@ -182,7 +182,7 @@ function utcIso(value:any):string|null {
     const d=new Date(value>1e12?value:value*1000); return Number.isNaN(d.getTime())?null:d.toISOString();
   }
   if(typeof value==="string"&&value.trim()){
-    const s=value.trim(), zoned=/(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(s);
+    const s=value.trim(), zoned=/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s);
     const d=new Date(zoned?s:(s.includes(" ")?s.replace(" ","T"):s)+"Z");
     return Number.isNaN(d.getTime())?null:d.toISOString();
   }
