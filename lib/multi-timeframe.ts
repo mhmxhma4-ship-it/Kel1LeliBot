@@ -189,33 +189,41 @@ export function analyzeMultiTimeframe(
       item.ema9 < item.ema21
   ).length;
 
-  const signal: TradeSignal = entry.signal;
+  const higherTrend = (item: TimeframeResult): "BULLISH" | "BEARISH" | "NEUTRAL" => {
+    if (item.price === null || item.ema9 === null || item.ema21 === null || item.ema200 === null) return "NEUTRAL";
+    if (item.price > item.ema200 && item.ema9 > item.ema21) return "BULLISH";
+    if (item.price < item.ema200 && item.ema9 < item.ema21) return "BEARISH";
+    return "NEUTRAL";
+  };
+
+  const m15Trend = higherTrend(timeframes.M15);
+  const h1Trend = higherTrend(timeframes.H1);
+  const h4Trend = higherTrend(timeframes.H4);
+  let signal: TradeSignal = entry.signal;
   let confidence = 0;
 
   if (signal === "BUY") {
-    confirmations.push("M5 BUY entry");
-    if (bullishHigher > 0) {
-      confirmations.push(`${bullishHigher} higher timeframe(s) bullish`);
+    if (m15Trend !== "BULLISH" || h1Trend !== "BULLISH" || h4Trend === "BEARISH") {
+      signal = "WAIT";
+      warnings.push("WAIT: BUY M5 nuk konfirmohet nga M15/H1 ose H4 eshte bearish.");
+    } else {
+      confirmations.push("M5 BUY + RSI/MACD momentum");
+      confirmations.push("M15 bullish trend");
+      confirmations.push("H1 bullish trend");
+      confirmations.push(h4Trend === "BULLISH" ? "H4 bullish trend" : "H4 nuk eshte kunder");
+      confidence = Math.min(95, entry.confidence + 10 + (h4Trend === "BULLISH" ? 5 : 0));
     }
-    if (bearishHigher > 0) {
-      warnings.push("Disa timeframe me te larta jane bearish; kontrollo riskun.");
-    }
-    confidence = Math.min(
-      100,
-      Math.max(50, entry.confidence + bullishHigher * 3)
-    );
   } else if (signal === "SELL") {
-    confirmations.push("M5 SELL entry");
-    if (bearishHigher > 0) {
-      confirmations.push(`${bearishHigher} higher timeframe(s) bearish`);
+    if (m15Trend !== "BEARISH" || h1Trend !== "BEARISH" || h4Trend === "BULLISH") {
+      signal = "WAIT";
+      warnings.push("WAIT: SELL M5 nuk konfirmohet nga M15/H1 ose H4 eshte bullish.");
+    } else {
+      confirmations.push("M5 SELL + RSI/MACD momentum");
+      confirmations.push("M15 bearish trend");
+      confirmations.push("H1 bearish trend");
+      confirmations.push(h4Trend === "BEARISH" ? "H4 bearish trend" : "H4 nuk eshte kunder");
+      confidence = Math.min(95, entry.confidence + 10 + (h4Trend === "BEARISH" ? 5 : 0));
     }
-    if (bullishHigher > 0) {
-      warnings.push("Disa timeframe me te larta jane bullish; kontrollo riskun.");
-    }
-    confidence = Math.min(
-      100,
-      Math.max(50, entry.confidence + bearishHigher * 3)
-    );
   } else {
     warnings.push("M5 nuk ka ende kushtet minimale per BUY ose SELL.");
   }
@@ -237,8 +245,8 @@ export function analyzeMultiTimeframe(
     warnings,
     reason:
       signal === "WAIT"
-        ? "WAIT: M5 nuk ka ende sinjal te mjaftueshem."
-        : `${signal}: Sinjali bazohet ne M5; timeframe-et e tjera jane konfirmim orientues.`,
+        ? (warnings[warnings.length - 1] ?? "WAIT: Nuk ka ende konfirmim te mjaftueshem.")
+        : `${signal}: M5, M15 dhe H1 jane ne te njejtin drejtim; H4 nuk e kundershton sinjalin.`,
     timestamp,
   };
 }
