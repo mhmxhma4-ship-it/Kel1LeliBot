@@ -1,4 +1,6 @@
 
+import { analyzeSMC } from "@/lib/smc";
+
 export type Candle = {
   datetime: string;
   open: number;
@@ -29,6 +31,18 @@ export type StrategyResult = {
   reason: string;
   timestamp: string;
   signalAt: (index: number) => TradeSignal;
+  marketContext?: {
+    structure: "BULLISH" | "BEARISH" | "RANGE";
+    recentBullishSweep: boolean;
+    recentBearishSweep: boolean;
+    recentBullishBreak: boolean;
+    recentBearishBreak: boolean;
+    bullishFvgActive: boolean;
+    bearishFvgActive: boolean;
+    bullishOrderBlockActive: boolean;
+    bearishOrderBlockActive: boolean;
+    session: "LONDON" | "NEW_YORK" | "ASIA" | "OFF_HOURS";
+  };
 };
 
 const isValidNumber = (value: number) => Number.isFinite(value);
@@ -505,6 +519,46 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const buyPullback = touchedBuyZone && buyM5Reaction;
   const sellPullback = touchedSellZone && sellM5Reaction;
   const buyAllowed = !(h1Bear && m15Bear);
+
+  // Smart Money Concepts: use only confirmed, closed M5 candles.
+  const smc = analyzeSMC(m5.map((c) => ({
+    time: Date.parse(c.datetime), open: c.open, high: c.high,
+    low: c.low, close: c.close, volume: c.volume,
+  })));
+  const recentCutoff = Date.parse(c5.datetime) - 6 * 5 * 60 * 1000;
+  const recentEvents = smc.events.filter((event) =>
+    event.candleTime >= recentCutoff && event.candleTime <= Date.parse(c5.datetime)
+  );
+  const recentBullishSweep = recentEvents.some((event) => event.type === "LIQUIDITY_SWEEP_LOW");
+  const recentBearishSweep = recentEvents.some((event) => event.type === "LIQUIDITY_SWEEP_HIGH");
+  const recentBullishBreak = recentEvents.some((event) =>
+    (event.type === "BOS" || event.type === "CHOCH") && event.direction === "BULLISH"
+  );
+  const recentBearishBreak = recentEvents.some((event) =>
+    (event.type === "BOS" || event.type === "CHOCH") && event.direction === "BEARISH"
+  );
+  const bullishFvgActive = smc.fairValueGaps.some((zone) =>
+    zone.type === "BULLISH_FVG" && !zone.mitigated && c5.close >= zone.low && c5.close <= zone.high + atr! * 0.5
+  );
+  const bearishFvgActive = smc.fairValueGaps.some((zone) =>
+    zone.type === "BEARISH_FVG" && !zone.mitigated && c5.close <= zone.high && c5.close >= zone.low - atr! * 0.5
+  );
+  const bullishOrderBlockActive = smc.orderBlocks.some((zone) =>
+    zone.type === "BULLISH_OB" && !zone.mitigated && c5.close >= zone.low && c5.close <= zone.high + atr! * 0.5
+  );
+  const bearishOrderBlockActive = smc.orderBlocks.some((zone) =>
+    zone.type === "BEARISH_OB" && !zone.mitigated && c5.close <= zone.high && c5.close >= zone.low - atr! * 0.5
+  );
+  const utcHour = new Date(c5.datetime).getUTCHours();
+  const session = utcHour >= 7 && utcHour < 12 ? "LONDON" as const
+    : utcHour >= 12 && utcHour < 17 ? "NEW_YORK" as const
+    : utcHour >= 0 && utcHour < 7 ? "ASIA" as const : "OFF_HOURS" as const;
+  const marketContext = {
+    structure: smc.structure,
+    recentBullishSweep, recentBearishSweep, recentBullishBreak, recentBearishBreak,
+    bullishFvgActive, bearishFvgActive, bullishOrderBlockActive, bearishOrderBlockActive,
+    session,
+  };
   const sellAllowed = !(h1Bull && m15Bull);
 
   let signal: TradeSignal = "WAIT";
@@ -513,12 +567,14 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
 
   if (buyPullback && buyM1Votes >= 2 && buyAllowed && !(sellPullback && sellM1Votes >= 2 && sellAllowed)) {
     signal = "BUY";
-    confidence = Math.min(88, 72 + (h1Bull ? 6 : 0) + (m15Bull ? 5 : 0) + (buyM1Votes === 3 ? 5 : 0));
-    setup = `Pullback bullish: M5 reagoi nga zona EMA; M1 konfirmoi ${buyM1Votes}/3 kushte`;
+    const smartVotes = [recentBullishSweep, recentBullishBreak, bullishFvgActive, bullishOrderBlockActive].filter(Boolean).length;
+    confidence = Math.min(92, 72 + (h1Bull ? 4 : 0) + (m15Bull ? 3 : 0) + (buyM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
+    setup = `Pullback bullish: M5 reagoi nga zona EMA; M1 konfirmoi ${buyM1Votes}/3; SMC ${smartVotes}/4 konfluenca`;
   } else if (sellPullback && sellM1Votes >= 2 && sellAllowed) {
     signal = "SELL";
-    confidence = Math.min(88, 72 + (h1Bear ? 6 : 0) + (m15Bear ? 5 : 0) + (sellM1Votes === 3 ? 5 : 0));
-    setup = `Pullback bearish: M5 reagoi nga zona EMA; M1 konfirmoi ${sellM1Votes}/3 kushte`;
+    const smartVotes = [recentBearishSweep, recentBearishBreak, bearishFvgActive, bearishOrderBlockActive].filter(Boolean).length;
+    confidence = Math.min(92, 72 + (h1Bear ? 4 : 0) + (m15Bear ? 3 : 0) + (sellM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
+    setup = `Pullback bearish: M5 reagoi nga zona EMA; M1 konfirmoi ${sellM1Votes}/3; SMC ${smartVotes}/4 konfluenca`;
   } else if (buyPullback && !buyAllowed) {
     setup = "WAIT: H1 dhe M15 jane fuqishem bearish; shmanget BUY kunder trendit.";
   } else if (sellPullback && !sellAllowed) {
@@ -554,5 +610,6 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
       : `${signal}: ${setup}; H1/M15 perdoren si kontekst, jo si konfirmim i detyrueshem. SL=1.5 ATR, TP1=1R, TP2=2R.`,
     timestamp: c5.datetime,
     signalAt: (_index: number) => signal,
+    marketContext,
   };
 }
