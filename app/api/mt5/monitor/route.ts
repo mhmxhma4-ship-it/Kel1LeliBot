@@ -42,12 +42,17 @@ export async function POST(request: NextRequest) {
       snapshot = await getMetaRpcSnapshot(terminalId);
       allOpenPositions = snapshot.positions;
     }
-    // Auto Close zbatohet per cdo pozicion te hapur: BOT dhe MANUAL.
+    // Keep the dedicated Micro module isolated: normal Auto Close continues
+    // managing ordinary BOT and MANUAL positions, but never Micro-tagged trades.
+    const isMicroPosition = (position: any) =>
+      Number(position.magic ?? position.expertId ?? position.expert_id ?? 0) === 7312027 &&
+      String(position.comment ?? "").toUpperCase().startsWith("KELILELIBOT_MICRO");
+    const managedPositions = allOpenPositions.filter((position: any) => !isMicroPosition(position));
     const pnl = (p: any) => Number(p.total_profit ?? (p.profit + p.swap));
-    const totalOpenProfit = allOpenPositions.reduce((sum: number, p: any) => sum + pnl(p), 0);
+    const totalOpenProfit = managedPositions.reduce((sum: number, p: any) => sum + pnl(p), 0);
     const toClose = !enabled ? [] : mode === "total"
-      ? totalOpenProfit >= targetProfit ? allOpenPositions : []
-      : allOpenPositions.filter((p: any) => pnl(p) >= targetProfit);
+      ? totalOpenProfit >= targetProfit ? managedPositions : []
+      : managedPositions.filter((p: any) => pnl(p) >= targetProfit);
 
     const isBotPosition = (position: any) =>
       Number(position.magic ?? position.expertId ?? position.expert_id ?? 0) === 7312026 ||
@@ -70,7 +75,7 @@ export async function POST(request: NextRequest) {
       success: true,
       ...(snapshot?.account ? { account: snapshot.account } : {}),
       positions: remainingPositions,
-      botPositions: remainingPositions.filter(isBotPosition),
+      botPositions: remainingPositions.filter((position: any) => !isMicroPosition(position) && isBotPosition(position)),
       autoCloseEnabled: enabled,
       mode,
       targetProfit: enabled ? targetProfit : null,
