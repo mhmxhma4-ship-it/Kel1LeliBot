@@ -114,14 +114,14 @@ export default function MT5MicroAutoClose() {
         <div>
           <div style={{ color: "#75e8c6", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>SEPARATE MT5 MODULE</div>
           <h2 id="micro-close-title" style={{ margin: "7px 0 4px", color: "#fff", fontSize: 19 }}>MICRO PROFIT AUTO CLOSE</h2>
-          <div style={{ color: "#a7bbb5", fontSize: 12 }}>Objektiv i vogel $1–$5 · vetem pozicionet MICRO</div>
+          <div style={{ color: "#a7bbb5", fontSize: 12 }}>Objektiv $1–$5 sipas P/L te raportuar nga MT5 · vetem MICRO</div>
         </div>
         <span style={{ color: enabled ? "#75e8c6" : "#a7bbb5", fontSize: 11, fontWeight: 900 }}>{enabled ? "● ACTIVE" : "○ STOPPED"}</span>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10, marginTop: 14 }}>
         <label style={{ color: "#d4e5df", fontSize: 11, fontWeight: 800 }}>
-          NET PROFIT TARGET (USD)
+          MT5 REPORTED PROFIT TARGET (USD)
           <input type="number" min="1" max="5" step="0.5" value={target} disabled={enabled} onChange={(e) => setTarget(e.target.value)} style={{ ...field, marginTop: 7 }} />
         </label>
         <div style={{ padding: 11, borderRadius: 10, border: "1px solid rgba(58,210,170,.18)", background: "rgba(0,0,0,.18)" }}>
@@ -152,7 +152,7 @@ export default function MT5MicroAutoClose() {
       )}
 
       <p style={{ margin: "11px 0 0", color: "#8fa69e", fontSize: 10, lineHeight: 1.55 }}>
-        Ky modul mbyll vetem pozicionet qe kane njekohesisht magic 7312027 dhe comment KELILELIBOT_MICRO. Nuk prek pozicionet normale BOT ose MANUAL. Duhet qe hyrjet Micro te perdorin keto dy identifikues. Objektivi nuk garanton fitim; spread dhe slippage mund ta ndryshojne rezultatin.
+        Ky modul mbyll vetem pozicionet qe kane njekohesisht magic 7312027 dhe comment KELILELIBOT_MICRO. Nuk prek pozicionet normale BOT ose MANUAL. Duhet qe hyrjet Micro te perdorin keto dy identifikues. Objektivi nuk garanton fitim. MT5 mund te mos perfshije komisionin ne P/L e raportuar; spread dhe slippage ndikojne rezultatin.
       </p>
     </section>
   );
