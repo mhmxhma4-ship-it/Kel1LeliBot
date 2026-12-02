@@ -79,8 +79,8 @@ export default function MT5MicroAutoTrading() {
       setMessage("Vendos lot nga 0.01 deri ne 100. Brokeri do te kontrolloje minimumin dhe hapin.");
       return;
     }
-    await run(true);
     setEnabled(true);
+    setMessage("Micro Auto Trading po aktivizohet; po kontrollon sinjalin e pare.");
   };
 
   return (
