@@ -268,7 +268,7 @@ export async function GET(request: NextRequest) {
         candlesReceived:{M1:candlesByMT5Frame.M1.length,M5:m5Candles.length,M15:candlesByMT5Frame.M15.length,H1:candlesByMT5Frame.H1.length,H4:candlesByMT5Frame.H4.length}},{status:502});
     }
     const baseResult=analyzeCandles(m5Candles);
-    const strategyResult=analyzeHybridStrategy({M1:candlesByMT5Frame.M1,M5:m5Candles,M15:candlesByMT5Frame.M15,H1:candlesByMT5Frame.H1});
+    const strategyResult=analyzeHybridStrategy({M1:candlesByMT5Frame.M1,M5:m5Candles,M15:candlesByMT5Frame.M15,H1:candlesByMT5Frame.H1,H4:candlesByMT5Frame.H4});
 
     const displayedPrice = livePrice.price;
 
@@ -311,7 +311,7 @@ export async function GET(request: NextRequest) {
 
       trend: strategyResult.signal === "BUY" ? "BULLISH" : strategyResult.signal === "SELL" ? "BEARISH" : multiTimeframe.trend,
       alignment: multiTimeframe.alignment,
-      confirmations: ["M5 pullback reaction","M1 early trigger","BOS/CHoCH market structure","Liquidity sweep","FVG / Order Block zones","London / New York session context"],
+      confirmations: ["M5 pullback reaction","M1 early trigger","BOS/CHoCH market structure","Liquidity sweep","FVG / Order Block zones","London / New York session context","H4 directional context","MT5 tick-volume pressure"],
       marketContext: strategyResult.marketContext ?? null,
       warnings,
 
