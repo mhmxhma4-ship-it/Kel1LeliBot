@@ -264,6 +264,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Dynamic spread guard: compare the live broker spread with M5 ATR.
+    // The absolute floor avoids rejecting normal gold spreads on finer-point symbols.
+    const liveSpread = ask - bid;
+    const maxAllowedSpread = Math.max(atrInput * 0.20, point * 30);
+    if (!Number.isFinite(liveSpread) || liveSpread <= 0 || liveSpread > maxAllowedSpread) {
+      return fail(
+        `Hyrja u bllokua nga Spread Protection: spread aktual ${roundToDigits(liveSpread, digits)}, maksimumi i lejuar ${roundToDigits(maxAllowedSpread, digits)}. Prit kushte me te mira.`,
+        409
+      );
+    }
+
     // Recalculate SL/TP from the freshest broker tick, never from cached symbol specs.
     const minDistance = Math.max(0, stopsLevel) * point;
     const riskDistance = Math.max(atrInput * 1.5, minDistance + point);
