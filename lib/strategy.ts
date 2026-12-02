@@ -42,6 +42,9 @@ export type StrategyResult = {
     bullishOrderBlockActive: boolean;
     bearishOrderBlockActive: boolean;
     session: "LONDON" | "NEW_YORK" | "ASIA" | "OFF_HOURS";
+    h4Trend: "BULLISH" | "BEARISH" | "NEUTRAL";
+    volumePressure: "BUYERS" | "SELLERS" | "BALANCED" | "UNAVAILABLE";
+    relativeVolume: number | null;
   };
 };
 
@@ -450,7 +453,7 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
 }
 
 
-export type HybridStrategyInput = { M1: Candle[]; M5: Candle[]; M15: Candle[]; H1: Candle[] };
+export type HybridStrategyInput = { M1: Candle[]; M5: Candle[]; M15: Candle[]; H1: Candle[]; H4?: Candle[] };
 
 /** Pullback-first strategy: H1/M15 are soft context filters, not mandatory alignment gates. */
 export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResult {
@@ -472,8 +475,8 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     };
   };
 
-  const m1 = input.M1, m5 = input.M5, m15 = input.M15, h1 = input.H1;
-  const a1 = ind(m1), a5 = ind(m5), a15 = ind(m15), ah = ind(h1);
+  const m1 = input.M1, m5 = input.M5, m15 = input.M15, h1 = input.H1, h4 = input.H4 ?? [];
+  const a1 = ind(m1), a5 = ind(m5), a15 = ind(m15), ah = ind(h1), a4 = h4.length >= 220 ? ind(h4) : null;
   const n1 = m1.length - 1, n5 = m5.length - 1, n15 = m15.length - 1, nh = h1.length - 1;
   const c1 = m1[n1], prev1 = m1[n1 - 1];
   const c5 = m5[n5], prev5 = m5[n5 - 1];
@@ -491,6 +494,10 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
 
   const h1Bull = ch.close > h200! && h9! > h21!;
   const h1Bear = ch.close < h200! && h9! < h21!;
+  const h4Index = h4.length - 1;
+  const h4Bull = !!(a4 && h4[h4Index].close > a4.e200[h4Index]! && a4.e9[h4Index]! > a4.e21[h4Index]!);
+  const h4Bear = !!(a4 && h4[h4Index].close < a4.e200[h4Index]! && a4.e9[h4Index]! < a4.e21[h4Index]!);
+  const h4Trend = h4Bull ? "BULLISH" as const : h4Bear ? "BEARISH" as const : "NEUTRAL" as const;
   const m15BullVotes = [c15.close > p50!, p9! > p21!, c15.close > p21!].filter(Boolean).length;
   const m15BearVotes = [c15.close < p50!, p9! < p21!, c15.close < p21!].filter(Boolean).length;
   const m15Bull = m15BullVotes >= 2;
@@ -553,11 +560,23 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const session = utcHour >= 7 && utcHour < 12 ? "LONDON" as const
     : utcHour >= 12 && utcHour < 17 ? "NEW_YORK" as const
     : utcHour >= 0 && utcHour < 7 ? "ASIA" as const : "OFF_HOURS" as const;
+  const volumeCandles = m5.slice(Math.max(0, n5 - 20), n5);
+  const volumeValues = volumeCandles.map((c) => c.volume).filter((v): v is number => Number.isFinite(v) && v! >= 0);
+  const recentVolumes = volumeCandles.slice(-5).map((c) => c.volume).filter((v): v is number => Number.isFinite(v) && v! >= 0);
+  const averageVolume = volumeValues.length ? volumeValues.reduce((sum, v) => sum + v, 0) / volumeValues.length : null;
+  const recentAverageVolume = recentVolumes.length ? recentVolumes.reduce((sum, v) => sum + v, 0) / recentVolumes.length : null;
+  const relativeVolume = averageVolume && recentAverageVolume !== null ? Number((recentAverageVolume / averageVolume).toFixed(2)) : null;
+  const directionalVolumes = volumeCandles.filter((c) => Number.isFinite(c.volume) && c.volume! > 0);
+  const buyVolume = directionalVolumes.filter((c) => c.close > c.open).reduce((sum, c) => sum + (c.volume ?? 0), 0);
+  const sellVolume = directionalVolumes.filter((c) => c.close < c.open).reduce((sum, c) => sum + (c.volume ?? 0), 0);
+  const volumePressure = !directionalVolumes.length ? "UNAVAILABLE" as const
+    : buyVolume > sellVolume * 1.15 ? "BUYERS" as const
+    : sellVolume > buyVolume * 1.15 ? "SELLERS" as const : "BALANCED" as const;
   const marketContext = {
     structure: smc.structure,
     recentBullishSweep, recentBearishSweep, recentBullishBreak, recentBearishBreak,
     bullishFvgActive, bearishFvgActive, bullishOrderBlockActive, bearishOrderBlockActive,
-    session,
+    session, h4Trend, volumePressure, relativeVolume,
   };
   const sellAllowed = !(h1Bull && m15Bull);
 
@@ -568,13 +587,13 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   if (buyPullback && buyM1Votes >= 2 && buyAllowed && !(sellPullback && sellM1Votes >= 2 && sellAllowed)) {
     signal = "BUY";
     const smartVotes = [recentBullishSweep, recentBullishBreak, bullishFvgActive, bullishOrderBlockActive].filter(Boolean).length;
-    confidence = Math.min(92, 72 + (h1Bull ? 4 : 0) + (m15Bull ? 3 : 0) + (buyM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
-    setup = `Pullback bullish: M5 reagoi nga zona EMA; M1 konfirmoi ${buyM1Votes}/3; SMC ${smartVotes}/4 konfluenca`;
+    confidence = Math.min(94, 72 + (h1Bull ? 3 : 0) + (h4Bull ? 3 : 0) + (m15Bull ? 2 : 0) + (buyM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "BUYERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
+    setup = `Pullback bullish: M5 reagoi nga zona EMA; M1 ${buyM1Votes}/3; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
   } else if (sellPullback && sellM1Votes >= 2 && sellAllowed) {
     signal = "SELL";
     const smartVotes = [recentBearishSweep, recentBearishBreak, bearishFvgActive, bearishOrderBlockActive].filter(Boolean).length;
-    confidence = Math.min(92, 72 + (h1Bear ? 4 : 0) + (m15Bear ? 3 : 0) + (sellM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
-    setup = `Pullback bearish: M5 reagoi nga zona EMA; M1 konfirmoi ${sellM1Votes}/3; SMC ${smartVotes}/4 konfluenca`;
+    confidence = Math.min(94, 72 + (h1Bear ? 3 : 0) + (h4Bear ? 3 : 0) + (m15Bear ? 2 : 0) + (sellM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "SELLERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
+    setup = `Pullback bearish: M5 reagoi nga zona EMA; M1 ${sellM1Votes}/3; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
   } else if (buyPullback && !buyAllowed) {
     setup = "WAIT: H1 dhe M15 jane fuqishem bearish; shmanget BUY kunder trendit.";
   } else if (sellPullback && !sellAllowed) {
