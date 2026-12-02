@@ -311,7 +311,8 @@ export async function GET(request: NextRequest) {
 
       trend: strategyResult.signal === "BUY" ? "BULLISH" : strategyResult.signal === "SELL" ? "BEARISH" : multiTimeframe.trend,
       alignment: multiTimeframe.alignment,
-      confirmations: ["H1 directional filter","M15 trend confirmation","M5 pullback/breakout setup","M1 momentum trigger"],
+      confirmations: ["M5 pullback reaction","M1 early trigger","BOS/CHoCH market structure","Liquidity sweep","FVG / Order Block zones","London / New York session context"],
+      marketContext: strategyResult.marketContext ?? null,
       warnings,
 
       timeframes: multiTimeframe.timeframes,
