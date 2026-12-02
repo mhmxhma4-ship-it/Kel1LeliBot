@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import MT5AutoClose from "@/components/MT5AutoClose";
+import MT5MicroAutoClose from "@/components/MT5MicroAutoClose";
 
 type Lang =
   | "sq" | "en" | "el" | "it" | "es" | "pt" | "fr"
@@ -2050,6 +2051,7 @@ export default function Home() {
         </nav>
 
         <MT5AutoClose signal={signal} />
+        <MT5MicroAutoClose />
 
         {menuOpen && (
           <section
