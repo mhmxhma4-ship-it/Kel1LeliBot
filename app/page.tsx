@@ -907,6 +907,7 @@ export default function Home() {
   const [timeLeft, setTimeLeft] = useState("");
 
   const [signal, setSignal] = useState<Data | null>(null);
+  const [liveQuote, setLiveQuote] = useState<Data | null>(null);
   const [backtest, setBacktest] = useState<Data | null>(null);
   const [signalLoading, setSignalLoading] = useState(true);
   const [backtestLoading, setBacktestLoading] = useState(true);
@@ -1023,6 +1024,19 @@ export default function Home() {
     }
   }, []);
 
+  const refreshQuote = useCallback(async () => {
+    try {
+      const response = await fetch("/api/mt5/quote", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || data?.error || !Number.isFinite(Number(data?.price))) {
+        throw new Error(data?.error || "Cmimi live nuk u perditesua.");
+      }
+      setLiveQuote(data);
+    } catch {
+      // Keep the last confirmed quote visible; never replace it with a fabricated value.
+    }
+  }, []);
+
   const refreshBacktest = useCallback(async () => {
     setBacktestLoading(true);
     setBacktestError("");
@@ -1062,6 +1076,21 @@ export default function Home() {
       window.clearInterval(clockTimer);
     };
   }, [authorized, refreshSignal, refreshBacktest]);
+
+  useEffect(() => {
+    if (!authorized) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      await refreshQuote();
+      if (active) timer = setTimeout(poll, 2000);
+    };
+    void poll();
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [authorized, refreshQuote]);
 
   useEffect(() => {
     if (!authorized) return;
@@ -1723,7 +1752,7 @@ export default function Home() {
   const signalColor = isBuy ? C.green : isSell ? C.red : C.gold;
   const signalLabel = isBuy ? t("buy") : isSell ? t("sell") : t("wait");
 
-  const price = first(signal, "price", "close", "currentPrice", "lastPrice");
+  const price = liveQuote?.price ?? first(signal, "price", "close", "currentPrice", "lastPrice");
   const rsi = first(signal, "rsi", "RSI");
   const ema9 = first(signal, "ema9", "EMA9", "ema_9");
   const ema21 = first(signal, "ema21", "EMA21", "ema_21");
