@@ -1083,7 +1083,7 @@ export default function Home() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
       await refreshQuote();
-      if (active) timer = setTimeout(poll, 2000);
+      if (active) timer = setTimeout(poll, 500);
     };
     void poll();
     return () => {
