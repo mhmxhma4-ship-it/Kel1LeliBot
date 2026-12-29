@@ -9,6 +9,9 @@ export const revalidate = 0;
 
 const COOKIE_NAME = "keli_access";
 
+// Reuse the broker symbol after the first successful lookup on a warm server instance.
+let cachedGoldSymbol: string | null = null;
+
 function hasValidSession(request: NextRequest): boolean {
   const token = request.cookies.get(COOKIE_NAME)?.value;
   const secret = process.env.ACCESS_ADMIN_SECRET;
@@ -68,30 +71,47 @@ export async function GET(request: NextRequest) {
     const connection = await getMT5Connection(accessId);
     if (!connection) return NextResponse.json({ error: "Lidh fillimisht llogarine MT5." }, { status: 409 });
 
-    const rows: any[] = [];
-    for (const candidate of ["XAUUSD", "XAUUSD.s", "GOLD"]) {
+    let symbol = cachedGoldSymbol;
+    let tick: any = null;
+
+    // Fast path: subsequent polls use only the live tick endpoint.
+    if (symbol) {
       try {
-        const data = await metaRpc("/SymbolParamsMany", { symbolName: candidate }, connection.terminal_id);
-        rows.push(...collectRows(data));
-        if (findGold(rows)) break;
+        tick = await metaRpc("/SymbolInfoTick", { symbol }, connection.terminal_id);
       } catch {
-        // Try the broker's other common gold symbol names.
+        cachedGoldSymbol = null;
+        symbol = null;
       }
     }
 
-    let info = findGold(rows);
-    if (!info) {
-      const inventory = await metaRpc("/SymbolParamsMany", {}, connection.terminal_id);
-      rows.push(...collectRows(inventory));
-      info = findGold(rows);
+    // First request (or recovered symbol): discover the broker's exact gold symbol.
+    if (!symbol || !tick) {
+      const rows: any[] = [];
+      for (const candidate of ["XAUUSD", "XAUUSD.s", "GOLD"]) {
+        try {
+          const data = await metaRpc("/SymbolParamsMany", { symbolName: candidate }, connection.terminal_id);
+          rows.push(...collectRows(data));
+          if (findGold(rows)) break;
+        } catch {
+          // Try the broker's other common gold symbol names.
+        }
+      }
+
+      let info = findGold(rows);
+      if (!info) {
+        const inventory = await metaRpc("/SymbolParamsMany", {}, connection.terminal_id);
+        rows.push(...collectRows(inventory));
+        info = findGold(rows);
+      }
+      if (!info) throw new Error("MT5 nuk gjeti simbolin XAUUSD/GOLD.");
+
+      symbol = symbolName(info);
+      const selected = await metaRpc("/SymbolSelect", { symbol, select: true }, connection.terminal_id);
+      if (selected?.success === false) throw new Error(`MT5 nuk arriti te aktivizoje ${symbol}.`);
+      cachedGoldSymbol = symbol;
+      tick = await metaRpc("/SymbolInfoTick", { symbol }, connection.terminal_id);
     }
-    if (!info) throw new Error("MT5 nuk gjeti simbolin XAUUSD/GOLD.");
 
-    const symbol = symbolName(info);
-    const selected = await metaRpc("/SymbolSelect", { symbol, select: true }, connection.terminal_id);
-    if (selected?.success === false) throw new Error(`MT5 nuk arriti te aktivizoje ${symbol}.`);
-
-    const tick = await metaRpc("/SymbolInfoTick", { symbol }, connection.terminal_id);
     const bid = Number(tick?.bid ?? tick?.Bid);
     const ask = Number(tick?.ask ?? tick?.Ask);
     const tickTime = Number(tick?.time_msc || tick?.timeMsc || tick?.time || tick?.Time || 0);
