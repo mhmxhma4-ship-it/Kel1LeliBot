@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import MT5AutoClose from "@/components/MT5AutoClose";
 import GoldChart from "@/components/GoldChart";
@@ -79,7 +79,7 @@ const en: Record<string, string> = {
   chooseZone: "Choose time zone",
   done: "Done",
   active: "System active",
-  auto: "Auto-refresh every 500ms",
+  auto: "Auto-refresh every 5s",
   currentSignal: "Current signal",
   marketAnalysis: "Latest market analysis",
   currentPrice: "CURRENT PRICE",
@@ -149,7 +149,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Menuja", language: "Gjuha", timezone: "Zona kohore",
     chooseLanguage: "Zgjidh gjuhën", chooseZone: "Zgjidh zonën kohore",
     done: "U krye", active: "Sistemi aktiv",
-    auto: "Rifreskim automatik çdo 500ms",
+    auto: "Rifreskim automatik çdo 5 sekonda",
     currentSignal: "Sinjali aktual", marketAnalysis: "Analiza e fundit e tregut",
     currentPrice: "ÇMIMI AKTUAL", buySignal: "Sinjal për blerje",
     sellSignal: "Sinjal për shitje", waiting: "Në pritje të një konfigurimi",
@@ -189,7 +189,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Μενού", language: "Γλώσσα", timezone: "Ζώνη ώρας",
     chooseLanguage: "Επιλογή γλώσσας", chooseZone: "Επιλογή ζώνης ώρας",
     done: "Έγινε", active: "Το σύστημα είναι ενεργό",
-    auto: "Αυτόματη ανανέωση κάθε 500ms",
+    auto: "Αυτόματη ανανέωση κάθε 5 δευτερόλεπτα",
     currentSignal: "Τρέχον σήμα", marketAnalysis: "Τελευταία ανάλυση αγοράς",
     currentPrice: "ΤΡΕΧΟΥΣΑ ΤΙΜΗ", buySignal: "Σήμα αγοράς",
     sellSignal: "Σήμα πώλησης", waiting: "Αναμονή για ευκαιρία",
@@ -229,7 +229,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Menu", language: "Lingua", timezone: "Fuso orario",
     chooseLanguage: "Scegli la lingua", chooseZone: "Scegli il fuso orario",
     done: "Fatto", active: "Sistema attivo",
-    auto: "Aggiornamento automatico ogni 500ms",
+    auto: "Aggiornamento automatico ogni 5 secondi",
     currentSignal: "Segnale attuale", marketAnalysis: "Ultima analisi di mercato",
     currentPrice: "PREZZO ATTUALE", buySignal: "Segnale di acquisto",
     sellSignal: "Segnale di vendita", waiting: "In attesa di un segnale",
@@ -269,7 +269,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Menú", language: "Idioma", timezone: "Zona horaria",
     chooseLanguage: "Elegir idioma", chooseZone: "Elegir zona horaria",
     done: "Listo", active: "Sistema activo",
-    auto: "Actualización automática cada 500ms",
+    auto: "Actualización automática cada 5 segundos",
     currentSignal: "Señal actual", marketAnalysis: "Último análisis del mercado",
     currentPrice: "PRECIO ACTUAL", buySignal: "Señal de compra",
     sellSignal: "Señal de venta", waiting: "Esperando una configuración",
@@ -309,7 +309,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Menu", language: "Idioma", timezone: "Fuso horário",
     chooseLanguage: "Escolher idioma", chooseZone: "Escolher fuso horário",
     done: "Concluído", active: "Sistema ativo",
-    auto: "Atualização automática a cada 500ms",
+    auto: "Atualização automática a cada 5 segundos",
     currentSignal: "Sinal atual", marketAnalysis: "Última análise do mercado",
     currentPrice: "PREÇO ATUAL", buySignal: "Sinal de compra",
     sellSignal: "Sinal de venda", waiting: "Aguardando configuração",
@@ -349,7 +349,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Menu", language: "Langue", timezone: "Fuseau horaire",
     chooseLanguage: "Choisir la langue", chooseZone: "Choisir le fuseau horaire",
     done: "Terminé", active: "Système actif",
-    auto: "Actualisation automatique toutes les 500ms",
+    auto: "Actualisation automatique toutes les 5 secondes",
     currentSignal: "Signal actuel", marketAnalysis: "Dernière analyse du marché",
     currentPrice: "PRIX ACTUEL", buySignal: "Signal d'achat",
     sellSignal: "Signal de vente", waiting: "En attente d'une configuration",
@@ -389,7 +389,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Menü", language: "Sprache", timezone: "Zeitzone",
     chooseLanguage: "Sprache auswählen", chooseZone: "Zeitzone auswählen",
     done: "Fertig", active: "System aktiv",
-    auto: "Automatische Aktualisierung alle 500ms",
+    auto: "Automatische Aktualisierung alle 5 Sekunden",
     currentSignal: "Aktuelles Signal", marketAnalysis: "Letzte Marktanalyse",
     currentPrice: "AKTUELLER PREIS", buySignal: "Kaufsignal",
     sellSignal: "Verkaufssignal", waiting: "Warte auf ein Setup",
@@ -428,7 +428,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Menü", language: "Dil", timezone: "Saat dilimi",
     chooseLanguage: "Dil seç", chooseZone: "Saat dilimi seç",
     done: "Tamam", active: "Sistem aktif",
-    auto: "Her 500ms otomatik yenileme",
+    auto: "Her 5 saniyede otomatik yenileme",
     currentSignal: "Güncel sinyal", marketAnalysis: "Son piyasa analizi",
     currentPrice: "GÜNCEL FİYAT", buySignal: "Alım sinyali",
     sellSignal: "Satış sinyali", waiting: "Sinyal bekleniyor",
@@ -467,7 +467,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "القائمة", language: "اللغة", timezone: "المنطقة الزمنية",
     chooseLanguage: "اختر اللغة", chooseZone: "اختر المنطقة الزمنية",
     done: "تم", active: "النظام نشط",
-    auto: "تحديث تلقائي كل 500ms",
+    auto: "تحديث تلقائي كل 5 ثوانٍ",
     currentSignal: "الإشارة الحالية", marketAnalysis: "آخر تحليل للسوق",
     currentPrice: "السعر الحالي", buySignal: "إشارة شراء",
     sellSignal: "إشارة بيع", waiting: "في انتظار فرصة",
@@ -506,7 +506,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Меню", language: "Язык", timezone: "Часовой пояс",
     chooseLanguage: "Выберите язык", chooseZone: "Выберите часовой пояс",
     done: "Готово", active: "Система активна",
-    auto: "Автообновление каждые 500ms",
+    auto: "Автообновление каждые 5 секунд",
     currentSignal: "Текущий сигнал", marketAnalysis: "Последний анализ рынка",
     currentPrice: "ТЕКУЩАЯ ЦЕНА", buySignal: "Сигнал на покупку",
     sellSignal: "Сигнал на продажу", waiting: "Ожидание сигнала",
@@ -546,7 +546,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "Menu", language: "Idioma", timezone: "Fuso horário",
     chooseLanguage: "Escolher idioma", chooseZone: "Escolher fuso horário",
     done: "Concluído", active: "Sistema ativo",
-    auto: "Atualização automática a cada 500ms",
+    auto: "Atualização automática a cada 5 segundos",
     currentSignal: "Sinal atual", marketAnalysis: "Última análise do mercado",
     currentPrice: "PREÇO ATUAL", buySignal: "Sinal de compra",
     sellSignal: "Sinal de venda", waiting: "Aguardando configuração",
@@ -586,7 +586,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "メニュー", language: "言語", timezone: "タイムゾーン",
     chooseLanguage: "言語を選択", chooseZone: "タイムゾーンを選択",
     done: "完了", active: "システム稼働中",
-    auto: "500msごとに自動更新", currentSignal: "現在のシグナル",
+    auto: "5秒ごとに自動更新", currentSignal: "現在のシグナル",
     marketAnalysis: "最新の市場分析", currentPrice: "現在価格",
     buySignal: "買いシグナル", sellSignal: "売りシグナル",
     waiting: "シグナル待機中", loading: "読み込み中...",
@@ -625,7 +625,7 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
     menu: "菜单", language: "语言", timezone: "时区",
     chooseLanguage: "选择语言", chooseZone: "选择时区",
     done: "完成", active: "系统运行中",
-    auto: "每500ms自动刷新", currentSignal: "当前信号",
+    auto: "每5秒自动刷新", currentSignal: "当前信号",
     marketAnalysis: "最新市场分析", currentPrice: "当前价格",
     buySignal: "买入信号", sellSignal: "卖出信号",
     waiting: "等待交易机会", loading: "加载中...",
@@ -948,6 +948,7 @@ export default function Home() {
   const [timeLeft, setTimeLeft] = useState("");
 
   const [signal, setSignal] = useState<Data | null>(null);
+  const lastActionableSignalRef = useRef<Data | null>(null);
   const [liveQuote, setLiveQuote] = useState<Data | null>(null);
   const [backtest, setBacktest] = useState<Data | null>(null);
   const [signalLoading, setSignalLoading] = useState(true);
@@ -1053,7 +1054,35 @@ export default function Home() {
         throw new Error(data?.error || `HTTP ${response.status}`);
       }
 
-      setSignal(data);
+      const incomingDirection = String(data?.signal ?? data?.action ?? "").toUpperCase();
+      const isActionable = incomingDirection === "BUY" || incomingDirection === "SELL";
+
+      setSignal((previous) => {
+        if (isActionable) {
+          lastActionableSignalRef.current = data;
+          return data;
+        }
+
+        // Hold the confirmed direction during temporary WAIT flicker in the same M5 candle.
+        // Clear it when a new M5 candle starts, so the UI never presents an expired entry as new.
+        const lastActionable = lastActionableSignalRef.current;
+        const sameCandle =
+          Boolean(lastActionable?.latestCandleAt) &&
+          Boolean(data?.latestCandleAt) &&
+          String(lastActionable.latestCandleAt) === String(data.latestCandleAt);
+
+        if (lastActionable && sameCandle) {
+          return {
+            ...lastActionable,
+            _retainedDuringWait: true,
+            price: data.price ?? lastActionable.price,
+            updatedAt: data.updatedAt ?? lastActionable.updatedAt,
+          };
+        }
+
+        lastActionableSignalRef.current = null;
+        return data;
+      });
       setLastUpdate(new Date().toISOString());
     } catch (error) {
       setSignalError(
@@ -1106,7 +1135,7 @@ export default function Home() {
     void refreshSignal();
     void refreshBacktest();
 
-    const signalTimer = window.setInterval(() => void refreshSignal(), 500);
+    const signalTimer = window.setInterval(() => void refreshSignal(), 5000);
     const backtestTimer = window.setInterval(() => void refreshBacktest(), 60000);
     const clockTimer = window.setInterval(() => setNow(new Date()), 1000);
 
