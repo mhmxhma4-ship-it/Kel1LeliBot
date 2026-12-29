@@ -1657,10 +1657,10 @@ export default function Home() {
           -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 82%, transparent);
         }
         .kl-matrix-rain span {
-          position: absolute; top: -125%; display: block; color: #d6b15e;
+          position: absolute; top: -125%; display: block; color: #39ff14;
           font: 700 10px/2.1 ui-monospace, SFMono-Regular, Menlo, monospace;
           letter-spacing: 3px; writing-mode: vertical-rl; white-space: pre;
-          text-shadow: 0 0 7px rgba(214,177,94,.85), 0 0 18px rgba(214,177,94,.35);
+          text-shadow: 0 0 7px rgba(57,255,20,.9), 0 0 18px rgba(57,255,20,.45);
           animation: klMatrixFall linear infinite; user-select: none;
         }
         @keyframes klMatrixFall {
