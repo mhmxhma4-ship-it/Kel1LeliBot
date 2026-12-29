@@ -170,6 +170,52 @@ export async function POST(request: NextRequest) {
       return fail("MT5 nuk eshte i lidhur ose tregtimi nuk lejohet ne terminal.", 409);
     }
 
+    // Reversal protection: close only this bot's ordinary XAUUSD position
+    // when a fresh, validated signal confirms the opposite direction.
+    // Never touch manual trades or the isolated Micro engine.
+    const reversalPosition = snapshot.positions.find((position: any) => {
+      const magic = Number(position.magic ?? 0);
+      const comment = String(position.comment || "").toUpperCase();
+      const isManagedBot = magic === BOT_MAGIC ||
+        (comment.startsWith(BOT_COMMENT) && magic !== 7312027 && !comment.startsWith("KELILELIBOT_MICRO"));
+      return isManagedBot && isGoldSymbol(position.symbol) &&
+        ((signal === "BUY" && String(position.side).toUpperCase() === "SELL") ||
+         (signal === "SELL" && String(position.side).toUpperCase() === "BUY"));
+    });
+
+    if (reversalPosition) {
+      const claimedForReversal = await claimTrade(signal, latestCandleAt, accessId, null);
+      if (!claimedForReversal) {
+        return NextResponse.json({
+          success: true, placed: false, duplicate: true,
+          message: "Sinjali i ketij qiri eshte trajtuar tashme; nuk perseritet mbyllja.",
+        });
+      }
+      try {
+        await metaRpc("/OrderClose", { ticket: reversalPosition.ticket }, terminalId);
+        const verification = await getMetaRpcSnapshot(terminalId);
+        const stillOpen = verification.positions.some((position: any) =>
+          Number(position.ticket) === Number(reversalPosition.ticket)
+        );
+        if (stillOpen) {
+          await releaseTradeClaim(signal, latestCandleAt, accessId, null);
+          return fail("Mbrojtja kunder sinjalit te kundert: MT5 nuk konfirmoi mbylljen. Nuk u hap pozicion i ri.", 503);
+        }
+        return NextResponse.json({
+          success: true,
+          placed: false,
+          reversed: true,
+          message: `Pozicioni BOT #${reversalPosition.ticket} u mbyll nga sinjali i kundert ${signal}. Nuk u hap pozicion i ri ne te njejtin veprim.`,
+          closedTicket: reversalPosition.ticket,
+          signal,
+          latestCandleAt,
+        });
+      } catch (closeError) {
+        await releaseTradeClaim(signal, latestCandleAt, accessId, null).catch(() => undefined);
+        throw closeError;
+      }
+    }
+
     const existingBotPosition = snapshot.positions.find((position: any) =>
       isGoldSymbol(position.symbol) &&
       String(position.comment || "").toUpperCase().startsWith(BOT_COMMENT)
