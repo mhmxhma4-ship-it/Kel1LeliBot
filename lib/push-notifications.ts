@@ -10,7 +10,7 @@ type SignalNotification = {
 };
 
 function getConfig() {
-  const url = process.env.SUPABASE_URL?.replace(/\\/$/, "");
+  const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
