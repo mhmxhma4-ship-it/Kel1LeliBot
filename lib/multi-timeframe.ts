@@ -105,25 +105,19 @@ function getTrend(
 ): "BULLISH" | "BEARISH" | "NEUTRAL" {
   const higher = [results.M15, results.H1, results.H4];
 
-  const bullishCount = higher.filter(
-    (item) =>
-      item.price !== null &&
-      item.ema9 !== null &&
-      item.ema21 !== null &&
-      (item.ema200 ?? item.ema50) !== null &&
-      item.price > (item.ema200 ?? item.ema50) &&
-      item.ema9 > item.ema21
-  ).length;
+  const bullishCount = higher.filter((item) => {
+    const longTrend = item.ema200 ?? item.ema50;
+    return item.price !== null && item.ema9 !== null &&
+      item.ema21 !== null && longTrend !== null &&
+      item.price > longTrend && item.ema9 > item.ema21;
+  }).length;
 
-  const bearishCount = higher.filter(
-    (item) =>
-      item.price !== null &&
-      item.ema9 !== null &&
-      item.ema21 !== null &&
-      (item.ema200 ?? item.ema50) !== null &&
-      item.price < (item.ema200 ?? item.ema50) &&
-      item.ema9 < item.ema21
-  ).length;
+  const bearishCount = higher.filter((item) => {
+    const longTrend = item.ema200 ?? item.ema50;
+    return item.price !== null && item.ema9 !== null &&
+      item.ema21 !== null && longTrend !== null &&
+      item.price < longTrend && item.ema9 < item.ema21;
+  }).length;
 
   if (bullishCount >= 2) return "BULLISH";
   if (bearishCount >= 2) return "BEARISH";
@@ -173,24 +167,18 @@ export function analyzeMultiTimeframe(
     timeframes.H1,
     timeframes.H4,
   ];
-  const bullishHigher = higherTimeframes.filter(
-    (item) =>
-      item.price !== null &&
-      item.ema9 !== null &&
-      item.ema21 !== null &&
-      (item.ema200 ?? item.ema50) !== null &&
-      item.price > (item.ema200 ?? item.ema50) &&
-      item.ema9 > item.ema21
-  ).length;
-  const bearishHigher = higherTimeframes.filter(
-    (item) =>
-      item.price !== null &&
-      item.ema9 !== null &&
-      item.ema21 !== null &&
-      (item.ema200 ?? item.ema50) !== null &&
-      item.price < (item.ema200 ?? item.ema50) &&
-      item.ema9 < item.ema21
-  ).length;
+  const bullishHigher = higherTimeframes.filter((item) => {
+    const longTrend = item.ema200 ?? item.ema50;
+    return item.price !== null && item.ema9 !== null &&
+      item.ema21 !== null && longTrend !== null &&
+      item.price > longTrend && item.ema9 > item.ema21;
+  }).length;
+  const bearishHigher = higherTimeframes.filter((item) => {
+    const longTrend = item.ema200 ?? item.ema50;
+    return item.price !== null && item.ema9 !== null &&
+      item.ema21 !== null && longTrend !== null &&
+      item.price < longTrend && item.ema9 < item.ema21;
+  }).length;
 
   const higherTrend = (item: TimeframeResult): "BULLISH" | "BEARISH" | "NEUTRAL" => {
     const longTrend = item.ema200 ?? item.ema50;
