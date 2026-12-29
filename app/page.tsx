@@ -1140,11 +1140,32 @@ export default function Home() {
     }
     let cancelled = false;
     navigator.serviceWorker.register("/sw.js")
-      .then((registration) => registration.pushManager.getSubscription())
-      .then((subscription) => {
-        if (!cancelled) setPushState(subscription ? "on" : "off");
+      .then(async (registration) => {
+        const subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          if (!cancelled) setPushState("off");
+          return;
+        }
+
+        // Re-sync an existing iPhone Home Screen subscription with the server.
+        // A local subscription alone does not prove that Supabase has its endpoint.
+        const response = await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subscription }),
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => null);
+          throw new Error(data?.error || "Nuk u sinkronizua abonimi Push me serverin.");
+        }
+        if (!cancelled) setPushState("on");
       })
-      .catch(() => { if (!cancelled) setPushState("error"); });
+      .catch((error) => {
+        if (!cancelled) {
+          setPushState("error");
+          setPushMessage(error instanceof Error ? error.message : "Gabim gjate sinkronizimit Push.");
+        }
+      });
     return () => { cancelled = true; };
   }, [authorized]);
 
