@@ -344,6 +344,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     setEnabled(false);
     setAutoTrading(false);
     try {
+      await saveBackgroundAutomation({ auto_close: false, auto_trading: false });
       const response = await fetch("/api/mt5/connect", {
         method: "POST",
         cache: "no-store",
@@ -374,6 +375,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     setEnabled(false);
     setAutoTrading(false);
     try {
+      await saveBackgroundAutomation({ auto_close: false, auto_trading: false });
       const response = await fetch("/api/mt5/connect", { method: "DELETE", cache: "no-store" });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || "Shkeputja deshtoi.");
