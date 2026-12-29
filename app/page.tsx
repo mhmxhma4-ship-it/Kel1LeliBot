@@ -3098,16 +3098,20 @@ export default function Home() {
           .kl-dashboard-shell section { border-radius: 14px !important; }
           .mb-quick-nav { display:none; }
           .mb-bottom-nav {
-            display:flex; position:fixed; z-index:9999; left:50%; bottom:max(10px, env(safe-area-inset-bottom));
-            transform:translateX(-50%); width:calc(100% - 28px); max-width:620px;
-            padding:7px 8px; border-radius:28px; gap:3px;
+            display:flex; position:fixed; z-index:9999; left:50%; bottom:max(7px, env(safe-area-inset-bottom));
+            transform:translateX(-50%); width:calc(100% - 44px); max-width:480px;
+            padding:4px 5px; border-radius:20px; gap:2px;
             background:rgba(25,27,26,.94); border:1px solid rgba(220,255,235,.16);
-            box-shadow:0 12px 40px rgba(0,0,0,.58), inset 0 1px 0 rgba(255,255,255,.09);
-            backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+            box-shadow:0 8px 24px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.07);
+            backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
           }
-          .mb-bottom-nav a { font-size:9px; }
-          .mb-bottom-nav a:focus-visible { background:rgba(57,255,136,.15); color:#39ff88; }
-          .kl-dashboard-shell { padding-bottom:105px !important; }
+          .mb-bottom-nav button {
+            gap:4px; padding:6px 2px 5px; border-radius:14px;
+            font-size:8px; letter-spacing:0; line-height:1.15;
+          }
+          .mb-bottom-nav button.active { border-radius:14px; }
+          .mb-bottom-nav svg { width:20px; height:20px; }
+          .kl-dashboard-shell { padding-bottom:76px !important; }
           .mb-chart-panel { padding:10px; margin-bottom:13px; }
           .mb-section-heading h2 { font-size:15px; }
           .mb-signal-panel, .mb-performance-panel, .mb-history-panel { padding:14px !important; }
