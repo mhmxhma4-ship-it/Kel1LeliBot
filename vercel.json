@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "xauusd-push-signal-monitor": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/signal-monitor",
+      "requestMethod": "GET"
+    }
+  }
+}
