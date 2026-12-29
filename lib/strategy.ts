@@ -476,6 +476,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
       e21: calculateEMA(closes, 21),
       e50: calculateEMA(closes, 50),
       e200: calculateEMA(closes, 200),
+      e150: calculateEMA(closes, 150),
       rsi: calculateRSISeries(closes, 14),
       atr: calculateATR(items, 14),
     };
@@ -501,7 +502,8 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const h1Bull = ch.close > hLong! && h9! > h21!;
   const h1Bear = ch.close < hLong! && h9! < h21!;
   const h4Index = h4.length - 1;
-  const h4Long = a4 ? a4.e200[h4Index] : null;
+  // Biquote retains at most 180 closed H4 candles; use EMA150 for a valid long-term H4 filter.
+  const h4Long = a4 ? a4.e150[h4Index] : null;
   const h4Bull = !!(a4 && h4Long !== null && h4[h4Index].close > h4Long && a4.e9[h4Index]! > a4.e21[h4Index]!);
   const h4Bear = !!(a4 && h4Long !== null && h4[h4Index].close < h4Long && a4.e9[h4Index]! < a4.e21[h4Index]!);
   const h4Trend = h4Bull ? "BULLISH" as const : h4Bear ? "BEARISH" as const : "NEUTRAL" as const;
