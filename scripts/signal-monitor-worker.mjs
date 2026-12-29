@@ -44,45 +44,29 @@ async function loadActiveSettings() {
 }
 async function runAccount(settings) {
   const id = settings.access_code_id;
-  // Auto Close runs independently of the phone/app and retains the existing
-  // server-side position filtering, P/L calculation and close behavior.
+  let monitor = null;
   if (settings.auto_close) {
-    const monitor = await api("/api/mt5/monitor", id, {
+    monitor = await api("/api/mt5/monitor", id, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled: true, targetProfit: Number(settings.target_profit), mode: settings.close_mode })
     });
-    if (settings.auto_trading) {
-      const signals = await api("/api/signals", id, { method: "GET" });
-      const direction = String(signals.signal || "").toUpperCase();
-      if (direction === "BUY" || direction === "SELL") {
-        await api("/api/mt5/trade", id, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            signal: direction, latestCandleAt: signals.latestCandleAt || signals.entry?.timestamp,
-            confidence: signals.confidence, stopLoss: signals.stopLoss,
-            takeProfit: signals.takeProfit, atr: signals.atr,
-            volume: Number(settings.lot_size)
-          })
-        });
-      }
-      // A position closed by Auto Close may be re-entered on the current valid
-      // signal using the existing ticket-scoped claim, matching current UI behavior.
-      for (const closed of (monitor.closed || [])) {
-        if (closed.source !== "BOT") continue;
-        const fresh = await api("/api/signals", id, { method: "GET" });
-        const dir = String(fresh.signal || "").toUpperCase();
-        if (dir === "BUY" || dir === "SELL") {
-          await api("/api/mt5/trade", id, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              signal: dir, latestCandleAt: fresh.latestCandleAt || fresh.entry?.timestamp,
-              confidence: fresh.confidence, stopLoss: fresh.stopLoss,
-              takeProfit: fresh.takeProfit, atr: fresh.atr,
-              volume: Number(settings.lot_size), reentryAfterTicket: closed.ticket
-            })
-          });
-        }
-      }
+  }
+
+  if (settings.auto_trading) {
+    const signals = await api("/api/signals", id, { method: "GET" });
+    const direction = String(signals.signal || "").toUpperCase();
+    if (direction === "BUY" || direction === "SELL") {
+      const closedBot = (monitor?.closed || []).find((item) => item.source === "BOT");
+      await api("/api/mt5/trade", id, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          signal: direction, latestCandleAt: signals.latestCandleAt || signals.entry?.timestamp,
+          confidence: signals.confidence, stopLoss: signals.stopLoss,
+          takeProfit: signals.takeProfit, atr: signals.atr,
+          volume: Number(settings.lot_size),
+          ...(closedBot ? { reentryAfterTicket: closedBot.ticket } : {})
+        })
+      });
     }
   }
 }
