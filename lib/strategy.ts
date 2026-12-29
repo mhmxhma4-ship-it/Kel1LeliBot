@@ -455,7 +455,7 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
 }
 
 
-export type HybridStrategyInput = { M1: Candle[]; M5: Candle[]; M15: Candle[]; H1: Candle[]; H4?: Candle[] };
+export type HybridStrategyInput = { M1: Candle[]; M5: Candle[]; M15: Candle[]; H1: Candle[]; H4?: Candle[]; livePrice?: number };
 
 /** Pullback-first strategy: H1/M15 are soft context filters, not mandatory alignment gates. */
 export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResult {
@@ -487,9 +487,9 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const h9 = ah.e9[nh], h21 = ah.e21[nh], hLong = ah.e200[nh] ?? ah.e50[nh];
   const p9 = a15.e9[n15], p21 = a15.e21[n15], p50 = a15.e50[n15];
   const m9 = a5.e9[n5], m21 = a5.e21[n5], atr = a5.atr[n5];
-  const s9 = a1.e9[n1], s21 = a1.e21[n1], rsi1 = a1.rsi[n1], prevRsi1 = a1.rsi[n1 - 1];
+  const s9 = a1.e9[n1], s21 = a1.e21[n1], rsi1 = a1.rsi[n1], prevRsi1 = a1.rsi[n1 - 1], atr1 = a1.atr[n1];
 
-  if ([h9, h21, hLong, p9, p21, p50, m9, m21, atr, s9, s21, rsi1, prevRsi1]
+  if ([h9, h21, hLong, p9, p21, p50, m9, m21, atr, s9, s21, rsi1, prevRsi1, atr1]
     .some((v) => v == null || !Number.isFinite(v)) || !atr || atr <= 0) {
     throw new Error("Indikatoret MT5 nuk jane te plote.");
   }
@@ -514,7 +514,8 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const buyM5Reaction = c5.close > m9! && (c5.close > c5.open || c5.close > prev5.close);
   const sellM5Reaction = c5.close < m9! && (c5.close < c5.open || c5.close < prev5.close);
 
-  // M1 is an early trigger: two of three lightweight confirmations are enough.
+  // M1 early trigger + live Biquote quote: look for an actual micro-break
+  // before entry, but reject entries when price has already stretched too far.
   const buyM1Votes = [
     c1.close > s9!,
     c1.close > prev1.close,
@@ -525,6 +526,22 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     c1.close < prev1.close,
     c1.close < c1.open || rsi1! <= 52 && rsi1! < prevRsi1!,
   ].filter(Boolean).length;
+  const quote = Number(input.livePrice);
+  const hasLiveQuote = Number.isFinite(quote) && quote > 0;
+  const microBreakBuffer = Math.max(0.02, atr1! * 0.06);
+  const maxChaseDistance = atr1! * 0.65;
+  const liveBuyBreak = hasLiveQuote && quote > c1.high + microBreakBuffer;
+  const liveSellBreak = hasLiveQuote && quote < c1.low - microBreakBuffer;
+  const buyNotChasing = !hasLiveQuote ||
+    (quote >= c1.close && quote - c1.close <= maxChaseDistance && quote - s9! <= atr1! * 1.2);
+  const sellNotChasing = !hasLiveQuote ||
+    (quote <= c1.close && c1.close - quote <= maxChaseDistance && s9! - quote <= atr1! * 1.2);
+  const buyM1Ready = hasLiveQuote
+    ? buyNotChasing && (buyM1Votes >= 2 || (liveBuyBreak && buyM1Votes >= 1))
+    : buyM1Votes >= 2;
+  const sellM1Ready = hasLiveQuote
+    ? sellNotChasing && (sellM1Votes >= 2 || (liveSellBreak && sellM1Votes >= 1))
+    : sellM1Votes >= 2;
 
   const buyPullback = touchedBuyZone && buyM5Reaction;
   const sellPullback = touchedSellZone && sellM5Reaction;
@@ -587,22 +604,24 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   let confidence = 0;
   let setup = "WAIT: Po pritet rikthimi te EMA dhe reagimi i qiririt te mbyllur.";
 
-  if (buyPullback && buyM1Votes >= 2 && buyAllowed && !(sellPullback && sellM1Votes >= 2 && sellAllowed)) {
+  if (buyPullback && buyM1Ready && buyAllowed && !(sellPullback && sellM1Ready && sellAllowed)) {
     signal = "BUY";
     const smartVotes = [recentBullishSweep, recentBullishBreak, bullishFvgActive, bullishOrderBlockActive].filter(Boolean).length;
     confidence = Math.min(94, 72 + (h1Bull ? 3 : 0) + (h4Bull ? 3 : 0) + (m15Bull ? 2 : 0) + (buyM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "BUYERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
-    setup = `Pullback bullish: M5 reagoi nga zona EMA; M1 ${buyM1Votes}/3; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
-  } else if (sellPullback && sellM1Votes >= 2 && sellAllowed) {
+    setup = `Pullback bullish: M5 reagoi nga zona EMA; M1 ${buyM1Votes}/3${liveBuyBreak ? ", live micro-break BUY" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
+  } else if (sellPullback && sellM1Ready && sellAllowed) {
     signal = "SELL";
     const smartVotes = [recentBearishSweep, recentBearishBreak, bearishFvgActive, bearishOrderBlockActive].filter(Boolean).length;
     confidence = Math.min(94, 72 + (h1Bear ? 3 : 0) + (h4Bear ? 3 : 0) + (m15Bear ? 2 : 0) + (sellM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "SELLERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
-    setup = `Pullback bearish: M5 reagoi nga zona EMA; M1 ${sellM1Votes}/3; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
+    setup = `Pullback bearish: M5 reagoi nga zona EMA; M1 ${sellM1Votes}/3${liveSellBreak ? ", live micro-break SELL" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
   } else if (buyPullback && !buyAllowed) {
     setup = "WAIT: H1 dhe M15 jane fuqishem bearish; shmanget BUY kunder trendit.";
   } else if (sellPullback && !sellAllowed) {
     setup = "WAIT: H1 dhe M15 jane fuqishem bullish; shmanget SELL kunder trendit.";
   } else if (buyPullback || sellPullback) {
-    setup = "WAIT: Pullback u formua, por M1 ende nuk dha reagim te mjaftueshem.";
+    setup = hasLiveQuote && ((buyPullback && !buyNotChasing) || (sellPullback && !sellNotChasing))
+      ? "WAIT: Cmimi eshte zgjatur shume nga pika e fundit M1; nuk ndiqet levizja me vonese."
+      : "WAIT: Pullback u formua, por M1/live quote ende nuk konfirmon nisjen e levizjes.";
   }
 
   const distance = atr * 1.5;
