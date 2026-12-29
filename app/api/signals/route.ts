@@ -79,6 +79,36 @@ async function fetchGoldApiPrice(): Promise<GoldLiveQuote> {
   };
 }
 
+async function fetchMT5GoldSymbol(terminalId: string): Promise<string> {
+  const symbolRows: any[] = [];
+  for (const candidate of ["XAUUSD", "XAUUSD.s", "GOLD"]) {
+    try {
+      const response = await metaRpc("/SymbolParamsMany", { symbolName: candidate }, terminalId);
+      symbolRows.push(...collectSymbolRows(response));
+    } catch {
+      // Continue: brokers use different names for gold.
+    }
+  }
+
+  if (!resolveGoldSymbol(symbolRows)) {
+    const inventory = await metaRpc("/SymbolParamsMany", {}, terminalId);
+    symbolRows.push(...collectSymbolRows(inventory));
+  }
+
+  const symbolInfo = resolveGoldSymbol(symbolRows);
+  if (!symbolInfo || symbolInfo.exist === false) {
+    throw new Error("MT5 nuk gjeti simbolin XAUUSD ose GOLD per historikun.");
+  }
+
+  const brokerSymbol = symbolNameOf(symbolInfo);
+  const selected = await metaRpc("/SymbolSelect", { symbol: brokerSymbol, select: true }, terminalId);
+  if (selected?.success === false) {
+    throw new Error(`MT5 nuk arriti te aktivizoje ${brokerSymbol} ne Market Watch.`);
+  }
+
+  return brokerSymbol;
+}
+
 function roundToTwo(
   value: number | null | undefined
 ): number | null {
@@ -212,10 +242,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Live quote and OHLC history are fetched from the same user-owned MT5 terminal.
-    const livePrice = await fetchGoldApiPrice();
+    // Live quote comes from the configured price API; OHLC history stays on the user's MT5 broker.
+    const [livePrice, brokerSymbol] = await Promise.all([
+      fetchGoldApiPrice(),
+      fetchMT5GoldSymbol(mt5Connection.terminal_id),
+    ]);
     const results = await Promise.allSettled(MT5_FRAMES.map(frame =>
-      fetchMT5Timeframe(frame,livePrice.symbol,mt5Connection.terminal_id)));
+      fetchMT5Timeframe(frame,brokerSymbol,mt5Connection.terminal_id)));
     const candlesByMT5Frame:Record<MT5Frame,Candle[]>={M1:[],M5:[],M15:[],H1:[],H4:[]};
     const fetchErrors:string[]=[];
     results.forEach((result,index)=>{
@@ -255,7 +288,7 @@ export async function GET(request: NextRequest) {
       price: roundToTwo(displayedPrice),
       bid: null,
       ask: null,
-      brokerSymbol: "XAU",
+      brokerSymbol,
 
       signal: strategyResult.signal,
       confidence: strategyResult.confidence,
