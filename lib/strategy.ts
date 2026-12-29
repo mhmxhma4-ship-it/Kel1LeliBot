@@ -625,6 +625,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     rsi: roundIndicator(a5.rsi[n5]),
     ema9: roundIndicator(m9),
     ema21: roundIndicator(m21),
+    ema50: roundIndicator(a5.e50[n5]),
     ema200: roundIndicator(a5.e200[n5]),
     atr: roundIndicator(atr),
     reason: signal === "WAIT"
