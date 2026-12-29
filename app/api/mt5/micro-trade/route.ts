@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getKeliAccessId, hasValidKeliAccess } from "@/lib/mt5-auth";
 import { getMT5Connection } from "@/lib/mt5-connections";
 import { getMetaRpcSnapshot, metaRpc, normalizePositions } from "@/lib/metarpc";
-import { estimateStopLossRiskUsd, getContractSize, getRiskBudgetUsd, money } from "@/lib/mt5-risk";
+import { estimateStopLossRiskUsd, getCapitalProtectionLimits, getContractSize, money } from "@/lib/mt5-risk";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -284,10 +284,14 @@ export async function POST(request: NextRequest) {
 
     // SAFE MODE: require live contract size and account equity; never infer tick-value units.
     const contractSize = getContractSize(info);
-    const riskBudget = getRiskBudgetUsd(snapshot.account.equity, 1);
-    const estimatedRisk = contractSize === null ? null : estimateStopLossRiskUsd({
+    const protection = getCapitalProtectionLimits(snapshot.account.equity);
+    const riskBudget = protection.riskBudgetUsd;
+    const rawEstimatedRisk = contractSize === null ? null : estimateStopLossRiskUsd({
       entry, stopLoss: sl, volume, contractSize,
     });
+    const estimatedRisk = rawEstimatedRisk === null
+      ? null
+      : rawEstimatedRisk * protection.costBuffer;
     if (String(snapshot.account.currency || "").toUpperCase() !== "USD") {
       return fail("SAFE MODE: llogaritja e riskut kerkon llogari ne USD; hyrja Micro u ndal.", 409);
     }
@@ -295,7 +299,7 @@ export async function POST(request: NextRequest) {
       return fail("SAFE MODE: mungon Contract Size ose Equity valide nga MT5. Hyrja Micro u ndal.", 409);
     }
     if (estimatedRisk > riskBudget) {
-      return fail(`SAFE MODE: rreziku Micro ${money(estimatedRisk)} tejkalon limitin 1% (${money(riskBudget)}). Hyrja u refuzua.`, 409);
+      return fail(`MADARA CAPITAL PROTECTION: rreziku Micro me rezerve kostosh ${money(estimatedRisk)} tejkalon kufirin ${protection.riskPercent}% (${money(riskBudget)}). Hyrja u refuzua.`, 409);
     }
 
     const claimed = await claim(setup.signal, setup.candleAt, accessId);
