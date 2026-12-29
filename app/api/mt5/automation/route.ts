@@ -54,9 +54,6 @@ export async function POST(request: NextRequest) {
       !Number.isFinite(lot) || lot < 0.01 || lot > 100) {
     return NextResponse.json({ success: false, error: "Target ose lot size nuk eshte valid." }, { status: 400 });
   }
-  if (autoTrading && !autoClose) {
-    return NextResponse.json({ success: false, error: "Auto Trading kerkon Auto Close aktiv." }, { status: 400 });
-  }
   try {
     const connection = await getMT5Connection(accessId);
     if ((autoClose || autoTrading) && !connection) {
