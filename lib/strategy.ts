@@ -458,241 +458,144 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
 }
 
 
-export type HybridStrategyInput = { M1: Candle[]; M5: Candle[]; M15: Candle[]; H1: Candle[]; H4?: Candle[]; livePrice?: number };
+export type HybridStrategyInput = {
+  M1: Candle[];
+  M5: Candle[];
+  M15: Candle[];
+  H1: Candle[];
+  H4?: Candle[];
+  livePrice?: number;
+};
 
-/** Pullback-first strategy: H1/M15 are soft context filters, not mandatory alignment gates. */
+/** MADARA MICRO-SCALP GOLD: M1 trigger with M5 direction confirmation. */
 export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResult {
-  for (const frame of ["M1", "M5", "M15", "H1"] as const) {
-    const minimum = frame === "H1" ? 120 : 50;
-    if (!Array.isArray(input[frame]) || input[frame].length < minimum) {
-      throw new Error(`${frame}: Nevojiten te pakten ${minimum} qirinj te mbyllur; u moren ${input[frame]?.length ?? 0}.`);
+  for (const frame of ["M1", "M5"] as const) {
+    const candles = input[frame];
+    if (!Array.isArray(candles) || candles.length < 60) {
+      throw new Error(frame + ": Nevojiten te pakten 60 qirinj te mbyllur; u moren " + (candles?.length ?? 0) + ".");
     }
   }
 
-  const ind = (items: Candle[]) => {
-    const closes = items.map((x) => x.close);
-    return {
-      e9: calculateEMA(closes, 9),
-      e21: calculateEMA(closes, 21),
-      e50: calculateEMA(closes, 50),
-      e200: calculateEMA(closes, 200),
-      e150: calculateEMA(closes, 150),
-      e100: calculateEMA(closes, 100),
-      rsi: calculateRSISeries(closes, 14),
-      atr: calculateATR(items, 14),
-    };
-  };
+  const m1 = input.M1, m5 = input.M5;
+  const n1 = m1.length - 1, n5 = m5.length - 1;
+  const c1 = m1[n1], p1 = m1[n1 - 1], c5 = m5[n5], p5 = m5[n5 - 1];
+  const closes1 = m1.map((c) => c.close), closes5 = m5.map((c) => c.close);
+  const e9_1 = calculateEMA(closes1, 9), e21_1 = calculateEMA(closes1, 21);
+  const e9_5 = calculateEMA(closes5, 9), e21_5 = calculateEMA(closes5, 21), e50_5 = calculateEMA(closes5, 50);
+  const rsi1 = calculateRSISeries(closes1, 14), rsi5 = calculateRSISeries(closes5, 14);
+  const atr1 = calculateATR(m1, 14), atr5 = calculateATR(m5, 14);
+  const fast = e9_1[n1], slow = e21_1[n1], fast5 = e9_5[n5], slow5 = e21_5[n5], trend50 = e50_5[n5];
+  const momentum = rsi1[n1], priorMomentum = rsi1[n1 - 1], m5Momentum = rsi5[n5];
+  const volatility = atr1[n1], m5Volatility = atr5[n5];
 
-  const m1 = input.M1, m5 = input.M5, m15 = input.M15, h1 = input.H1, h4 = input.H4 ?? [];
-  const a1 = ind(m1), a5 = ind(m5), a15 = ind(m15), ah = ind(h1), a4 = h4.length >= 50 ? ind(h4) : null;
-  const n1 = m1.length - 1, n5 = m5.length - 1, n15 = m15.length - 1, nh = h1.length - 1;
-  const c1 = m1[n1], prev1 = m1[n1 - 1];
-  const c5 = m5[n5], prev5 = m5[n5 - 1];
-  const c15 = m15[n15], ch = h1[nh];
-
-  const h9 = ah.e9[nh], h21 = ah.e21[nh], hLong = ah.e100[nh];
-  const p9 = a15.e9[n15], p21 = a15.e21[n15], p50 = a15.e50[n15];
-  const m9 = a5.e9[n5], m21 = a5.e21[n5], atr = a5.atr[n5];
-  const s9 = a1.e9[n1], s21 = a1.e21[n1], rsi1 = a1.rsi[n1], prevRsi1 = a1.rsi[n1 - 1], atr1 = a1.atr[n1];
-
-  if ([h9, h21, hLong, p9, p21, p50, m9, m21, atr, s9, s21, rsi1, prevRsi1, atr1]
-    .some((v) => v == null || !Number.isFinite(v)) || !atr || atr <= 0) {
-    throw new Error("Indikatoret MT5 nuk jane te plote.");
+  if ([fast, slow, fast5, slow5, trend50, momentum, priorMomentum, m5Momentum, volatility, m5Volatility]
+    .some((v) => v == null || !Number.isFinite(v)) || !volatility || volatility <= 0 || !m5Volatility || m5Volatility <= 0) {
+    throw new Error("Indikatoret M1/M5 nuk jane te plote.");
   }
 
-  const h1Bull = ch.close > hLong! && h9! > h21!;
-  const h1Bear = ch.close < hLong! && h9! < h21!;
-  const h4Index = h4.length - 1;
-  // Biquote retains at most 180 closed H4 candles; use EMA150 for a valid long-term H4 filter.
-  const h4Long = a4 ? a4.e150[h4Index] : null;
-  const h4Bull = !!(a4 && h4Long !== null && h4[h4Index].close > h4Long && a4.e9[h4Index]! > a4.e21[h4Index]!);
-  const h4Bear = !!(a4 && h4Long !== null && h4[h4Index].close < h4Long && a4.e9[h4Index]! < a4.e21[h4Index]!);
-  const h4Trend = h4Bull ? "BULLISH" as const : h4Bear ? "BEARISH" as const : "NEUTRAL" as const;
-  const m15BullVotes = [c15.close > p50!, p9! > p21!, c15.close > p21!].filter(Boolean).length;
-  const m15BearVotes = [c15.close < p50!, p9! < p21!, c15.close < p21!].filter(Boolean).length;
-  const m15Bull = m15BullVotes >= 2;
-  const m15Bear = m15BearVotes >= 2;
-
-  // Volatility regime: avoid dead markets and abnormal volatility spikes.
-  const recentAtrValues = a5.atr.slice(Math.max(0, n5 - 20), n5)
-    .filter((v): v is number => v !== null && Number.isFinite(v) && v > 0);
-  const averageAtr = recentAtrValues.length
-    ? recentAtrValues.reduce((sum, value) => sum + value, 0) / recentAtrValues.length
-    : atr!;
-  const volatilityRatio = averageAtr > 0 ? atr! / averageAtr : 1;
-  const compressedEmaRange = Math.abs(m9! - m21!) < atr! * 0.10;
-  const recentRange = m5.slice(Math.max(0, n5 - 4), n5)
-    .reduce((sum, candle) => sum + candle.high - candle.low, 0) / 4;
-  const quietRange = recentRange < atr! * 0.38;
-  const noTradeZone = compressedEmaRange && quietRange;
-  const volatilityBlocked = volatilityRatio < 0.45 || volatilityRatio > 2.8;
-
-  // Look for a recent return to the EMA9/EMA21 area, then a closed-candle reaction.
-  const recentM5 = m5.slice(Math.max(0, n5 - 6), n5);
-  const touchedBuyZone = recentM5.some((c) => c.low <= m21! + atr! * 0.30 && c.high >= m9! - atr! * 0.25);
-  const touchedSellZone = recentM5.some((c) => c.high >= m21! - atr! * 0.30 && c.low <= m9! + atr! * 0.25);
-
-  const buyM5Reaction = c5.close > m9! && (c5.close > c5.open || c5.close > prev5.close);
-  const sellM5Reaction = c5.close < m9! && (c5.close < c5.open || c5.close < prev5.close);
-
-  // M1 early trigger + live Biquote quote: look for an actual micro-break
-  // before entry, but reject entries when price has already stretched too far.
-  const buyM1Votes = [
-    c1.close > s9!,
-    c1.close > prev1.close,
-    c1.close > c1.open || rsi1! >= 48 && rsi1! > prevRsi1!,
-  ].filter(Boolean).length;
-  const sellM1Votes = [
-    c1.close < s9!,
-    c1.close < prev1.close,
-    c1.close < c1.open || rsi1! <= 52 && rsi1! < prevRsi1!,
-  ].filter(Boolean).length;
   const quote = Number(input.livePrice);
-  const hasLiveQuote = Number.isFinite(quote) && quote > 0;
-  const microBreakBuffer = Math.max(0.02, atr1! * 0.06);
-  const maxChaseDistance = atr1! * 0.65;
-  const liveBuyBreak = hasLiveQuote && quote > c1.high + microBreakBuffer;
-  const liveSellBreak = hasLiveQuote && quote < c1.low - microBreakBuffer;
-  const buyNotChasing = !hasLiveQuote ||
-    (quote >= c1.close && quote - c1.close <= maxChaseDistance && quote - s9! <= atr1! * 1.2);
-  const sellNotChasing = !hasLiveQuote ||
-    (quote <= c1.close && c1.close - quote <= maxChaseDistance && s9! - quote <= atr1! * 1.2);
-  const buyM1Ready = hasLiveQuote
-    ? buyNotChasing && (buyM1Votes >= 2 || (liveBuyBreak && buyM1Votes >= 1))
-    : buyM1Votes >= 2;
-  const sellM1Ready = hasLiveQuote
-    ? sellNotChasing && (sellM1Votes >= 2 || (liveSellBreak && sellM1Votes >= 1))
-    : sellM1Votes >= 2;
+  const hasQuote = Number.isFinite(quote) && quote > 0;
+  const entry = hasQuote ? quote : c1.close;
 
-  // MADARA GOLD ELITE: no early M1-only entries. M5 must close a reaction
-  // after the pullback; M1 is only a secondary timing confirmation.
-  const earlyBuyEntry = false;
-  const earlySellEntry = false;
-  const buyPullback = touchedBuyZone && buyM5Reaction;
-  const sellPullback = touchedSellZone && sellM5Reaction;
-  // H1 uses EMA100 because the Biquote H1 feed returns at most 168 closed candles. H4 may be neutral, but must not oppose.
-  const buyAllowed = h1Bull && m15Bull && !(a4 && h4Bear);
+  // Higher timeframes no longer block a valid short M1/M5 scalp setup.
+  const bullishM5 = fast5! > slow5! && (c5.close >= trend50! || c5.close > p5.close) && m5Momentum! >= 48;
+  const bearishM5 = fast5! < slow5! && (c5.close <= trend50! || c5.close < p5.close) && m5Momentum! <= 52;
+  const touchedBuy = m1.slice(Math.max(0, n1 - 3), n1).some(
+    (c) => c.low <= slow! + volatility! * 0.25 && c.high >= fast! - volatility! * 0.20
+  );
+  const touchedSell = m1.slice(Math.max(0, n1 - 3), n1).some(
+    (c) => c.high >= slow! - volatility! * 0.25 && c.low <= fast! + volatility! * 0.20
+  );
+  const bullishCandle = c1.close > c1.open || c1.close > p1.close;
+  const bearishCandle = c1.close < c1.open || c1.close < p1.close;
+  const buyMomentum = momentum! >= 49 && momentum! > priorMomentum!;
+  const sellMomentum = momentum! <= 51 && momentum! < priorMomentum!;
+  const buyTrigger = bullishM5 && fast! >= slow! && c1.close > fast! && bullishCandle && buyMomentum && (touchedBuy || c1.close > p1.high);
+  const sellTrigger = bearishM5 && fast! <= slow! && c1.close < fast! && bearishCandle && sellMomentum && (touchedSell || c1.close < p1.low);
 
-  // Smart Money Concepts: use only confirmed, closed M5 candles.
-  const smc = analyzeSMC(m5.map((c) => ({
-    time: Date.parse(c.datetime), open: c.open, high: c.high,
-    low: c.low, close: c.close, volume: c.volume,
-  })));
-  const recentCutoff = Date.parse(c5.datetime) - 6 * 5 * 60 * 1000;
-  const recentEvents = smc.events.filter((event) =>
-    event.candleTime >= recentCutoff && event.candleTime <= Date.parse(c5.datetime)
-  );
-  const recentBullishSweep = recentEvents.some((event) => event.type === "LIQUIDITY_SWEEP_LOW");
-  const recentBearishSweep = recentEvents.some((event) => event.type === "LIQUIDITY_SWEEP_HIGH");
-  const recentBullishBreak = recentEvents.some((event) =>
-    (event.type === "BOS" || event.type === "CHOCH") && event.direction === "BULLISH"
-  );
-  const recentBearishBreak = recentEvents.some((event) =>
-    (event.type === "BOS" || event.type === "CHOCH") && event.direction === "BEARISH"
-  );
-  const bullishFvgActive = smc.fairValueGaps.some((zone) =>
-    zone.type === "BULLISH_FVG" && !zone.mitigated && c5.close >= zone.low && c5.close <= zone.high + atr! * 0.5
-  );
-  const bearishFvgActive = smc.fairValueGaps.some((zone) =>
-    zone.type === "BEARISH_FVG" && !zone.mitigated && c5.close <= zone.high && c5.close >= zone.low - atr! * 0.5
-  );
-  const bullishOrderBlockActive = smc.orderBlocks.some((zone) =>
-    zone.type === "BULLISH_OB" && !zone.mitigated && c5.close >= zone.low && c5.close <= zone.high + atr! * 0.5
-  );
-  const bearishOrderBlockActive = smc.orderBlocks.some((zone) =>
-    zone.type === "BEARISH_OB" && !zone.mitigated && c5.close <= zone.high && c5.close >= zone.low - atr! * 0.5
-  );
-  const utcHour = new Date(c5.datetime).getUTCHours();
-  const session = utcHour >= 7 && utcHour < 12 ? "LONDON" as const
-    : utcHour >= 12 && utcHour < 17 ? "NEW_YORK" as const
-    : utcHour >= 0 && utcHour < 7 ? "ASIA" as const : "OFF_HOURS" as const;
-  const volumeCandles = m5.slice(Math.max(0, n5 - 20), n5);
-  const volumeValues = volumeCandles.map((c) => c.volume).filter((v): v is number => Number.isFinite(v) && v! >= 0);
-  const recentVolumes = volumeCandles.slice(-5).map((c) => c.volume).filter((v): v is number => Number.isFinite(v) && v! >= 0);
-  const averageVolume = volumeValues.length ? volumeValues.reduce((sum, v) => sum + v, 0) / volumeValues.length : null;
-  const recentAverageVolume = recentVolumes.length ? recentVolumes.reduce((sum, v) => sum + v, 0) / recentVolumes.length : null;
-  const relativeVolume = averageVolume && recentAverageVolume !== null ? Number((recentAverageVolume / averageVolume).toFixed(2)) : null;
-  const directionalVolumes = volumeCandles.filter((c) => Number.isFinite(c.volume) && c.volume! > 0);
-  const buyVolume = directionalVolumes.filter((c) => c.close > c.open).reduce((sum, c) => sum + (c.volume ?? 0), 0);
-  const sellVolume = directionalVolumes.filter((c) => c.close < c.open).reduce((sum, c) => sum + (c.volume ?? 0), 0);
-  const volumePressure = !directionalVolumes.length ? "UNAVAILABLE" as const
-    : buyVolume > sellVolume * 1.15 ? "BUYERS" as const
-    : sellVolume > buyVolume * 1.15 ? "SELLERS" as const : "BALANCED" as const;
-  const directionalM1Votes = Math.max(buyM1Votes, sellM1Votes);
-  const momentumScore = Math.max(0, Math.min(100,
-    directionalM1Votes * 22 +
-    (liveBuyBreak || liveSellBreak ? 18 : 0) +
-    (relativeVolume !== null && relativeVolume >= 1.2 ? 12 : 0) +
-    (Math.abs(rsi1! - 50) >= 8 ? 10 : 0) +
-    (h1Bull || h1Bear ? 8 : 0) +
-    (m15Bull || m15Bear ? 8 : 0)
-  ));
-  const marketContext = {
-    structure: smc.structure,
-    recentBullishSweep, recentBearishSweep, recentBullishBreak, recentBearishBreak,
-    bullishFvgActive, bearishFvgActive, bullishOrderBlockActive, bearishOrderBlockActive,
-    session, h4Trend, volumePressure, relativeVolume,
-    volatilityRatio: roundIndicator(volatilityRatio), momentumScore, noTradeZone,
-  };
-  const sellAllowed = h1Bear && m15Bear && !(a4 && h4Bull);
+  const candleRange = c1.high - c1.low;
+  const normalRange = candleRange <= volatility! * 2.2;
+  const notChasingBuy = !hasQuote || (quote >= c1.close && quote - c1.close <= volatility! * 0.45);
+  const notChasingSell = !hasQuote || (quote <= c1.close && c1.close - quote <= volatility! * 0.45);
+  const recentAtr = atr1.slice(Math.max(0, n1 - 20), n1).filter((v): v is number => v !== null && Number.isFinite(v) && v > 0);
+  const averageAtr = recentAtr.length ? recentAtr.reduce((sum, v) => sum + v, 0) / recentAtr.length : volatility!;
+  const volatilityRatio = averageAtr > 0 ? volatility! / averageAtr : 1;
+  const tooQuiet = volatility! < m5Volatility! * 0.025;
+  const volatilityBlocked = volatilityRatio > 2.8 || tooQuiet;
 
   let signal: TradeSignal = "WAIT";
   let confidence = 0;
-  let setup = "WAIT: Po pritet rikthimi te EMA dhe reagimi i qiririt te mbyllur.";
-
-  if (!volatilityBlocked && !noTradeZone && buyPullback && buyM1Ready && buyAllowed && !(sellPullback && sellM1Ready && sellAllowed)) {
+  let reason = "WAIT: Po pritet nje levizje e vogel me konfirmim M1 dhe drejtim M5.";
+  if (!volatilityBlocked && normalRange && buyTrigger && notChasingBuy && !sellTrigger) {
     signal = "BUY";
-    const smartVotes = [recentBullishSweep, recentBullishBreak, bullishFvgActive, bullishOrderBlockActive].filter(Boolean).length;
-    confidence = Math.min(96, (earlyBuyEntry && !buyM5Reaction ? 66 : 72) + (h1Bull ? 3 : 0) + (h4Bull ? 3 : 0) + (m15Bull ? 2 : 0) + (buyM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "BUYERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0) + Math.round(momentumScore * 0.06));
-    setup = `${earlyBuyEntry && !buyM5Reaction ? "EARLY BUY" : "Pullback bullish"}: ${earlyBuyEntry && !buyM5Reaction ? "M5 preku zonen EMA; M1 dha konfirmim te hershem" : "M5 reagoi nga zona EMA"}; M1 ${buyM1Votes}/3${liveBuyBreak ? ", live micro-break BUY" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
-  } else if (!volatilityBlocked && !noTradeZone && sellPullback && sellM1Ready && sellAllowed) {
+    confidence = Math.min(88, 62 + (touchedBuy ? 6 : 0) + (momentum! >= 54 ? 5 : 0) + (m5Momentum! >= 55 ? 5 : 0) + (fast5! > slow5! && c5.close > trend50! ? 4 : 0));
+    reason = "BUY MICRO-SCALP: M5 bullish, M1 rikthim mbi EMA9/21 dhe RSI ne rritje (" + roundIndicator(momentum) + ").";
+  } else if (!volatilityBlocked && normalRange && sellTrigger && notChasingSell && !buyTrigger) {
     signal = "SELL";
-    const smartVotes = [recentBearishSweep, recentBearishBreak, bearishFvgActive, bearishOrderBlockActive].filter(Boolean).length;
-    confidence = Math.min(96, (earlySellEntry && !sellM5Reaction ? 66 : 72) + (h1Bear ? 3 : 0) + (h4Bear ? 3 : 0) + (m15Bear ? 2 : 0) + (sellM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "SELLERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0) + Math.round(momentumScore * 0.06));
-    setup = `${earlySellEntry && !sellM5Reaction ? "EARLY SELL" : "Pullback bearish"}: ${earlySellEntry && !sellM5Reaction ? "M5 preku zonen EMA; M1 dha konfirmim te hershem" : "M5 reagoi nga zona EMA"}; M1 ${sellM1Votes}/3${liveSellBreak ? ", live micro-break SELL" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
+    confidence = Math.min(88, 62 + (touchedSell ? 6 : 0) + (momentum! <= 46 ? 5 : 0) + (m5Momentum! <= 45 ? 5 : 0) + (fast5! < slow5! && c5.close < trend50! ? 4 : 0));
+    reason = "SELL MICRO-SCALP: M5 bearish, M1 rikthim nen EMA9/21 dhe RSI ne renie (" + roundIndicator(momentum) + ").";
   } else if (volatilityBlocked) {
-    setup = `WAIT: Volatility filter aktiv (${volatilityRatio.toFixed(2)}x mesatarja); shmanget tregu shume i qete ose levizja ekstreme.`;
-  } else if (noTradeZone) {
-    setup = "WAIT: No-Trade Zone; EMA-t jane te ngjeshura dhe tregu eshte ne range.";
-  } else if (buyPullback && !buyAllowed) {
-    setup = "WAIT: BUY refuzohet; H1/M15 nuk jane te dy bullish ose H4 eshte bearish.";
-  } else if (sellPullback && !sellAllowed) {
-    setup = "WAIT: SELL refuzohet; H1/M15 nuk jane te dy bearish ose H4 eshte bullish.";
-  } else if (buyPullback || sellPullback) {
-    setup = hasLiveQuote && ((buyPullback && !buyNotChasing) || (sellPullback && !sellNotChasing))
-      ? "WAIT: Cmimi eshte zgjatur shume nga pika e fundit M1; nuk ndiqet levizja me vonese."
-      : "WAIT: Pullback u formua, por M1/live quote ende nuk konfirmon nisjen e levizjes.";
+    reason = "WAIT: Volatiliteti M1 nuk eshte i pershtatshem per scalp.";
+  } else if (!normalRange) {
+    reason = "WAIT: Qiriu M1 eshte shume i madh; shmanget hyrja pas levizjes.";
+  } else if ((buyTrigger && !notChasingBuy) || (sellTrigger && !notChasingSell)) {
+    reason = "WAIT: Cmimi eshte larguar nga hyrja; nuk ndiqet sinjali me vonese.";
   }
 
-  const distance = atr * 1.5;
+  // Compact ATR targets. Broker spread, commission and minimum-stop rules
+  // must still be checked by the execution layer before an order is sent.
   const direction = signal === "BUY" ? 1 : signal === "SELL" ? -1 : 0;
-  const entry = c5.close;
-  const sl = direction ? roundPrice(entry - direction * distance) : null;
-  const tp1 = direction ? roundPrice(entry + direction * distance) : null;
-  const dynamicRewardMultiple = 3;
-  const tp2 = direction ? roundPrice(entry + direction * distance * dynamicRewardMultiple) : null;
+  const stopDistance = Math.max(volatility! * 0.85, 0.02);
+  const target1Distance = Math.max(volatility! * 0.55, 0.02);
+  const target2Distance = Math.max(volatility! * 0.90, 0.03);
+  const stopLoss = direction ? roundPrice(entry - direction * stopDistance) : null;
+  const takeProfit1 = direction ? roundPrice(entry + direction * target1Distance) : null;
+  const takeProfit2 = direction ? roundPrice(entry + direction * target2Distance) : null;
+
+  const smc = analyzeSMC(m5.map((c) => ({ time: Date.parse(c.datetime), open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume })));
+  const lastTime = Date.parse(c5.datetime), cutoff = lastTime - 6 * 5 * 60 * 1000;
+  const recentEvents = smc.events.filter((event) => event.candleTime >= cutoff && event.candleTime <= lastTime);
+  const recentBullishSweep = recentEvents.some((e) => e.type === "LIQUIDITY_SWEEP_LOW");
+  const recentBearishSweep = recentEvents.some((e) => e.type === "LIQUIDITY_SWEEP_HIGH");
+  const recentBullishBreak = recentEvents.some((e) => (e.type === "BOS" || e.type === "CHOCH") && e.direction === "BULLISH");
+  const recentBearishBreak = recentEvents.some((e) => (e.type === "BOS" || e.type === "CHOCH") && e.direction === "BEARISH");
+  const bullishFvgActive = smc.fairValueGaps.some((z) => z.type === "BULLISH_FVG" && !z.mitigated && c5.close >= z.low && c5.close <= z.high + m5Volatility! * 0.5);
+  const bearishFvgActive = smc.fairValueGaps.some((z) => z.type === "BEARISH_FVG" && !z.mitigated && c5.close <= z.high && c5.close >= z.low - m5Volatility! * 0.5);
+  const bullishOrderBlockActive = smc.orderBlocks.some((z) => z.type === "BULLISH_OB" && !z.mitigated && c5.close >= z.low && c5.close <= z.high + m5Volatility! * 0.5);
+  const bearishOrderBlockActive = smc.orderBlocks.some((z) => z.type === "BEARISH_OB" && !z.mitigated && c5.close <= z.high && c5.close >= z.low - m5Volatility! * 0.5);
+  const utcHour = new Date(c1.datetime).getUTCHours();
+  const session = utcHour >= 7 && utcHour < 12 ? "LONDON" as const : utcHour >= 12 && utcHour < 17 ? "NEW_YORK" as const : utcHour >= 0 && utcHour < 7 ? "ASIA" as const : "OFF_HOURS" as const;
+  const volumeBars = m1.slice(Math.max(0, n1 - 20), n1).filter((c) => Number.isFinite(c.volume) && (c.volume ?? 0) > 0);
+  const buyVolume = volumeBars.filter((c) => c.close > c.open).reduce((sum, c) => sum + (c.volume ?? 0), 0);
+  const sellVolume = volumeBars.filter((c) => c.close < c.open).reduce((sum, c) => sum + (c.volume ?? 0), 0);
+  const volumePressure = !volumeBars.length ? "UNAVAILABLE" as const : buyVolume > sellVolume * 1.15 ? "BUYERS" as const : sellVolume > buyVolume * 1.15 ? "SELLERS" as const : "BALANCED" as const;
+  const avgVolume = volumeBars.length ? volumeBars.reduce((sum, c) => sum + (c.volume ?? 0), 0) / volumeBars.length : null;
+  const recentVolume = volumeBars.slice(-5);
+  const relativeVolume = avgVolume && recentVolume.length ? Number((recentVolume.reduce((sum, c) => sum + (c.volume ?? 0), 0) / recentVolume.length / avgVolume).toFixed(2)) : null;
+  const h4 = input.H4 ?? [];
+  const h4Trend = h4.length >= 50 ? (() => {
+    const values = h4.map((c) => c.close);
+    const e9 = calculateEMA(values, 9).at(-1), e21 = calculateEMA(values, 21).at(-1);
+    return e9 != null && e21 != null && e9 > e21 ? "BULLISH" as const : e9 != null && e21 != null && e9 < e21 ? "BEARISH" as const : "NEUTRAL" as const;
+  })() : "NEUTRAL" as const;
+  const momentumScore = Math.max(0, Math.min(100,
+    (bullishM5 || bearishM5 ? 35 : 0) + (buyMomentum || sellMomentum ? 25 : 0) +
+    (touchedBuy || touchedSell ? 15 : 0) + (relativeVolume !== null && relativeVolume >= 1.1 ? 10 : 0) +
+    (Math.abs(momentum! - 50) >= 5 ? 10 : 0) + (recentBullishBreak || recentBearishBreak || recentBullishSweep || recentBearishSweep ? 5 : 0)
+  ));
+  const marketContext = {
+    structure: smc.structure, recentBullishSweep, recentBearishSweep, recentBullishBreak, recentBearishBreak,
+    bullishFvgActive, bearishFvgActive, bullishOrderBlockActive, bearishOrderBlockActive,
+    session, h4Trend, volumePressure, relativeVolume, volatilityRatio: roundIndicator(volatilityRatio),
+    momentumScore, noTradeZone: tooQuiet || volatilityBlocked,
+  };
 
   return {
-    signal,
-    action: signal,
-    price: roundPrice(entry),
-    confidence,
-    stopLoss: sl,
-    takeProfit1: tp1,
-    takeProfit2: tp2,
-    takeProfit: tp2,
-    riskReward: direction ? 3 : 0,
-    rsi: roundIndicator(a5.rsi[n5]),
-    ema9: roundIndicator(m9),
-    ema21: roundIndicator(m21),
-    ema50: roundIndicator(a5.e50[n5]),
-    ema200: roundIndicator(a5.e200[n5]),
-    atr: roundIndicator(atr),
-    reason: signal === "WAIT"
-      ? setup
-      : `${signal}: ${setup}; H1/M15 kontekst; momentum ${momentumScore}/100; SL=1.5 ATR, TP1=1R, TP2=3R.`,
-    timestamp: c5.datetime,
-    signalAt: (_index: number) => signal,
-    marketContext,
+    signal, action: signal, price: roundPrice(entry), confidence, stopLoss, takeProfit1, takeProfit2,
+    takeProfit: takeProfit2, riskReward: direction ? Number((target2Distance / stopDistance).toFixed(2)) : 0,
+    rsi: roundIndicator(momentum), ema9: roundIndicator(fast), ema21: roundIndicator(slow),
+    ema50: roundIndicator(trend50), ema200: roundIndicator(calculateEMA(closes5, 200)[n5]),
+    atr: roundIndicator(volatility), reason, timestamp: c1.datetime,
+    signalAt: (_index: number) => signal, marketContext,
   };
 }
