@@ -673,23 +673,23 @@ const timeZones = [
 ];
 
 const C = {
-  bg: "#070b12",
-  panel: "rgba(12, 10, 7, 0.92)",
-  panel2: "rgba(18, 15, 9, 0.92)",
-  border: "rgba(214, 177, 94, 0.24)",
-  gold: "#d6b15e",
-  gold2: "#f1d58a",
+  bg: "#030906",
+  panel: "rgba(4, 15, 9, 0.94)",
+  panel2: "rgba(6, 24, 13, 0.94)",
+  border: "rgba(57, 255, 136, 0.24)",
+  gold: "#39ff88",
+  gold2: "#b7ffd5",
   text: "#f4f1e8",
   muted: "#9aa6b8",
   green: "#35d6a0",
   red: "#ff657d",
 };
 
-const GOLD = "#d6b15e";
-const GOLD_SOFT = "#f1d58a";
+const GOLD = "#39ff88";
+const GOLD_SOFT = "#b7ffd5";
 
 const panel: React.CSSProperties = {
-  background: "linear-gradient(145deg, rgba(25, 20, 11, 0.96), rgba(7, 7, 7, 0.98))",
+  background: "linear-gradient(145deg, rgba(5, 25, 13, 0.96), rgba(2, 8, 5, 0.98))",
   border: `1px solid ${C.border}`,
   borderRadius: 16,
   padding: 16,
@@ -899,7 +899,7 @@ function MadaraLogo({ size = 58, gradientId = "kl-neon" }: { size?: number; grad
       aria-hidden="true"
       style={{
         flexShrink: 0,
-        filter: "drop-shadow(0 0 9px rgba(214,177,94,0.45))",
+        filter: "drop-shadow(0 0 9px rgba(57,255,136,0.45))",
       }}
     >
       <defs>
@@ -1303,7 +1303,7 @@ export default function Home() {
           position: "fixed",
           inset: 0,
           overflowY: "auto",
-          background: "#070b12",
+          background: "#030906",
           color: C.text,
           fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
           direction: language === "ar" ? "rtl" : "ltr",
@@ -1331,8 +1331,8 @@ export default function Home() {
           >
             <defs>
               <linearGradient id="kl-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#d6b15e" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#d6b15e" stopOpacity="0" />
+                <stop offset="0%" stopColor="#39ff88" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#39ff88" stopOpacity="0" />
               </linearGradient>
             </defs>
 
@@ -1343,7 +1343,7 @@ export default function Home() {
                 x2="1200"
                 y1={y}
                 y2={y}
-                stroke="rgba(214,177,94,0.07)"
+                stroke="rgba(57,255,136,0.07)"
                 strokeWidth="1"
               />
             ))}
@@ -1351,7 +1351,7 @@ export default function Home() {
             <path d={CHART_AREA_D} fill="url(#kl-area)" />
 
             {CHART_CANDLES.map((c) => {
-              const color = c.up ? "#d6b15e" : "#ff6577";
+              const color = c.up ? "#39ff88" : "#ff6577";
               const top = Math.min(c.open, c.close);
               const height = Math.max(Math.abs(c.open - c.close), 3);
 
@@ -1381,7 +1381,7 @@ export default function Home() {
               className="kl-line"
               d={CHART_LINE_D}
               fill="none"
-              stroke="#f1d58a"
+              stroke="#b7ffd5"
               strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -1465,9 +1465,9 @@ export default function Home() {
               padding: "34px 26px 26px",
               background:
                 "linear-gradient(155deg, rgba(22,32,49,0.97), rgba(8,13,23,0.985))",
-              border: "1px solid rgba(214,177,94,0.42)",
+              border: "1px solid rgba(57,255,136,0.42)",
               boxShadow:
-                "0 0 0 1px rgba(214,177,94,0.10), 0 24px 80px rgba(0,0,0,0.68), 0 0 58px rgba(214,177,94,0.12)",
+                "0 0 0 1px rgba(57,255,136,0.10), 0 24px 80px rgba(0,0,0,0.68), 0 0 58px rgba(57,255,136,0.12)",
               backdropFilter: "blur(14px)",
               WebkitBackdropFilter: "blur(14px)",
               position: "relative",
@@ -1482,7 +1482,7 @@ export default function Home() {
                 left: 24,
                 right: 24,
                 height: 2,
-                background: "linear-gradient(90deg, transparent, #d6b15e, #fff0bd, #d6b15e, transparent)",
+                background: "linear-gradient(90deg, transparent, #39ff88, #fff0bd, #39ff88, transparent)",
               }}
             />
 
@@ -1565,7 +1565,7 @@ export default function Home() {
                   padding: "14px 15px",
                   borderRadius: 12,
                   border: `1px solid ${
-                    accessError ? "rgba(255,101,119,0.65)" : "rgba(214,177,94,0.30)"
+                    accessError ? "rgba(255,101,119,0.65)" : "rgba(57,255,136,0.30)"
                   }`,
                   background: "rgba(4,9,17,0.88)",
                   color: C.text,
@@ -1590,7 +1590,7 @@ export default function Home() {
                   type="checkbox"
                   checked={rememberLogin}
                   onChange={(event) => setRememberLogin(event.target.checked)}
-                  style={{ accentColor: "#d6b15e", width: 16, height: 16 }}
+                  style={{ accentColor: "#39ff88", width: 16, height: 16 }}
                 />
                 {t("rememberMe")}
               </label>
@@ -1620,7 +1620,7 @@ export default function Home() {
                   marginTop: 8,
                   padding: "14px 16px",
                   borderRadius: 12,
-                  border: "1px solid rgba(241,213,138,0.78)",
+                  border: "1px solid rgba(183,255,213,0.78)",
                   background: "linear-gradient(135deg, #f3dfa8, #c49a45)",
                   color: "#17130a",
                   fontSize: 14,
@@ -1628,7 +1628,7 @@ export default function Home() {
                   letterSpacing: 1.4,
                   cursor: accessLoading ? "wait" : "pointer",
                   opacity: accessLoading || accessCode.trim() === "" ? 0.6 : 1,
-                  boxShadow: "0 8px 28px rgba(196,154,69,0.24), 0 0 26px rgba(214,177,94,0.16)",
+                  boxShadow: "0 8px 28px rgba(196,154,69,0.24), 0 0 26px rgba(57,255,136,0.16)",
                 }}
               >
                 {accessLoading ? t("verifying") : t("enter")}
@@ -1688,16 +1688,16 @@ export default function Home() {
             position: absolute;
             inset: 0;
             background:
-              radial-gradient(ellipse at 50% 38%, rgba(214, 177, 94, 0.16), transparent 55%),
-              radial-gradient(ellipse at 85% 100%, rgba(214, 177, 94, 0.1), transparent 50%);
+              radial-gradient(ellipse at 50% 38%, rgba(57, 255, 136, 0.16), transparent 55%),
+              radial-gradient(ellipse at 85% 100%, rgba(57, 255, 136, 0.1), transparent 50%);
           }
 
           .kl-grid {
             position: absolute;
             inset: 0;
             background-image:
-              linear-gradient(rgba(214, 177, 94, 0.045) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(214, 177, 94, 0.045) 1px, transparent 1px);
+              linear-gradient(rgba(57, 255, 136, 0.045) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(57, 255, 136, 0.045) 1px, transparent 1px);
             background-size: 52px 52px;
           }
 
@@ -1712,14 +1712,14 @@ export default function Home() {
             left: 0;
             right: 0;
             height: 140px;
-            background: linear-gradient(180deg, transparent, rgba(214, 177, 94, 0.07), transparent);
+            background: linear-gradient(180deg, transparent, rgba(57, 255, 136, 0.07), transparent);
             animation: klScan 7s linear infinite;
           }
 
           .kl-line {
             stroke-dasharray: 1;
             stroke-dashoffset: 1;
-            filter: drop-shadow(0 0 8px rgba(214, 177, 94, 0.9));
+            filter: drop-shadow(0 0 8px rgba(57, 255, 136, 0.9));
             animation: klDraw 4.5s ease-out forwards;
           }
 
@@ -1733,8 +1733,8 @@ export default function Home() {
           }
 
           .kl-input:focus {
-            border-color: rgba(214, 177, 94, 0.85) !important;
-            box-shadow: 0 0 0 3px rgba(214, 177, 94, 0.14), 0 0 22px rgba(214, 177, 94, 0.18);
+            border-color: rgba(57, 255, 136, 0.85) !important;
+            box-shadow: 0 0 0 3px rgba(57, 255, 136, 0.14), 0 0 22px rgba(57, 255, 136, 0.18);
           }
 
           .kl-enter:not(:disabled):hover {
@@ -1952,14 +1952,14 @@ export default function Home() {
 
   const tdStyle: React.CSSProperties = {
     padding: "14px 12px",
-    borderBottom: "1px solid rgba(214,177,94,0.10)",
+    borderBottom: "1px solid rgba(57,255,136,0.10)",
     fontSize: 12,
     whiteSpace: "nowrap",
   };
 
   const buttonStyle: React.CSSProperties = {
     border: `1px solid ${C.border}`,
-    background: "rgba(214,177,94,0.10)",
+    background: "rgba(57,255,136,0.10)",
     color: C.gold2,
     padding: "10px 14px",
     borderRadius: 10,
@@ -1973,7 +1973,7 @@ export default function Home() {
       style={{
         minHeight: "100vh",
         background:
-          "radial-gradient(ellipse at 12% 0%, rgba(214, 177, 94, 0.13), transparent 34%), radial-gradient(ellipse at 88% 18%, rgba(214, 177, 94, 0.07), transparent 32%), linear-gradient(160deg, #070707 0%, #17130b 52%, #060606 100%)",
+          "radial-gradient(ellipse at 12% 0%, rgba(57, 255, 136, 0.13), transparent 34%), radial-gradient(ellipse at 88% 18%, rgba(57, 255, 136, 0.07), transparent 32%), linear-gradient(160deg, #070707 0%, #17130b 52%, #060606 100%)",
         color: C.text,
         padding: "14px 12px 24px",
         fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
@@ -2277,7 +2277,7 @@ export default function Home() {
                 marginTop: 17,
                 padding: 13,
                 borderRadius: 11,
-                background: "rgba(214,177,94,0.06)",
+                background: "rgba(57,255,136,0.06)",
                 border: `1px solid ${C.border}`,
               }}
             >
@@ -2301,7 +2301,7 @@ export default function Home() {
                 marginTop: 17,
                 padding: 13,
                 borderRadius: 11,
-                background: "rgba(214,177,94,0.07)",
+                background: "rgba(57,255,136,0.07)",
                 border: `1px solid ${C.border}`,
               }}
             >
@@ -2369,8 +2369,8 @@ export default function Home() {
             marginBottom: 22,
             padding: "12px 15px",
             borderRadius: 12,
-            background: "rgba(214,177,94,0.045)",
-            border: "1px solid rgba(214,177,94,0.20)",
+            background: "rgba(57,255,136,0.045)",
+            border: "1px solid rgba(57,255,136,0.20)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
@@ -2521,7 +2521,7 @@ export default function Home() {
               <div
                 key={item.title}
                 style={{
-                  border: "1px solid rgba(214,177,94,0.14)",
+                  border: "1px solid rgba(57,255,136,0.14)",
                   background: C.panel2,
                   borderRadius: 12,
                   padding: 13,
@@ -2563,7 +2563,7 @@ export default function Home() {
               <div
                 key={item.title}
                 style={{
-                  border: "1px solid rgba(214,177,94,0.14)",
+                  border: "1px solid rgba(57,255,136,0.14)",
                   background: C.panel2,
                   borderRadius: 12,
                   padding: 13,
@@ -2668,7 +2668,7 @@ export default function Home() {
                 key={stat.title}
                 style={{
                   background: C.panel2,
-                  border: "1px solid rgba(214,177,94,0.14)",
+                  border: "1px solid rgba(57,255,136,0.14)",
                   borderRadius: 13,
                   padding: 15,
                   minWidth: 0,
@@ -2701,7 +2701,7 @@ export default function Home() {
           >
             <div
               style={{
-                background: "rgba(214,177,94,0.06)",
+                background: "rgba(57,255,136,0.06)",
                 border: `1px solid ${C.border}`,
                 borderRadius: 12,
                 padding: 14,
@@ -2723,7 +2723,7 @@ export default function Home() {
 
             <div
               style={{
-                background: "rgba(214,177,94,0.06)",
+                background: "rgba(57,255,136,0.06)",
                 border: `1px solid ${C.border}`,
                 borderRadius: 12,
                 padding: 14,
@@ -2777,7 +2777,7 @@ export default function Home() {
               style={{
                 color: C.gold2,
                 fontSize: 11,
-                background: "rgba(214,177,94,0.10)",
+                background: "rgba(57,255,136,0.10)",
                 border: `1px solid ${C.border}`,
                 borderRadius: 20,
                 padding: "7px 10px",
@@ -2792,7 +2792,7 @@ export default function Home() {
               width: "100%",
               overflowX: "auto",
               borderRadius: 12,
-              border: "1px solid rgba(214,177,94,0.14)",
+              border: "1px solid rgba(57,255,136,0.14)",
             }}
           >
             <table
@@ -2943,10 +2943,10 @@ export default function Home() {
           -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 82%, transparent);
         }
         .kl-matrix-rain span {
-          position: absolute; top: -125%; display: block; color: #d6b15e;
+          position: absolute; top: -125%; display: block; color: #39ff88;
           font: 700 10px/2.1 ui-monospace, SFMono-Regular, Menlo, monospace;
           letter-spacing: 3px; writing-mode: vertical-rl; white-space: pre;
-          text-shadow: 0 0 7px rgba(214,177,94,.85), 0 0 18px rgba(214,177,94,.35);
+          text-shadow: 0 0 7px rgba(57,255,136,.85), 0 0 18px rgba(57,255,136,.35);
           animation: klMatrixFall linear infinite; user-select: none;
         }
         @keyframes klMatrixFall {
@@ -2966,12 +2966,12 @@ export default function Home() {
         body {
           margin: 0;
           background: ${C.bg};
-          background-image: radial-gradient(circle at 50% 0%, rgba(214, 177, 94, 0.08), transparent 42%);
+          background-image: radial-gradient(circle at 50% 0%, rgba(57, 255, 136, 0.08), transparent 42%);
         }
 
         .kl-dashboard-shell > header {
           padding: 12px 15px;
-          border: 1px solid rgba(214, 177, 94, 0.24);
+          border: 1px solid rgba(57, 255, 136, 0.24);
           border-radius: 16px;
           background: rgba(15, 12, 7, 0.86);
           box-shadow: 0 10px 30px rgba(0,0,0,0.2);
@@ -2994,46 +2994,46 @@ export default function Home() {
         }
 
         .kl-dashboard-shell button:hover:not(:disabled) {
-          border-color: rgba(214, 177, 94, 0.72) !important;
-          box-shadow: 0 0 18px rgba(214, 177, 94, 0.14);
+          border-color: rgba(57, 255, 136, 0.72) !important;
+          box-shadow: 0 0 18px rgba(57, 255, 136, 0.14);
         }
 
         .kl-dashboard-shell table thead th {
-          background: rgba(214, 177, 94, 0.10);
-          color: #e8d39b !important;
+          background: rgba(57, 255, 136, 0.10);
+          color: #d9ffea !important;
         }
 
         .mb-quick-nav {
           display:flex; gap:8px; flex-wrap:wrap; margin:-7px 0 16px;
         }
         .mb-quick-nav a {
-          color:#d8bd7d; text-decoration:none; font-size:10px; font-weight:800;
+          color:#8dffb7; text-decoration:none; font-size:10px; font-weight:800;
           letter-spacing:1px; padding:8px 12px; border-radius:999px;
-          border:1px solid rgba(214,177,94,.22); background:rgba(10,25,46,.58);
+          border:1px solid rgba(57,255,136,.22); background:rgba(4,35,18,.62);
           transition:all .16s ease;
         }
-        .mb-quick-nav a:hover { color:#e7f8ff; border-color:rgba(72,205,255,.55); background:rgba(214,177,94,.14); }
+        .mb-quick-nav a:hover { color:#e0ffed; border-color:rgba(57,255,136,.62); background:rgba(57,255,136,.14); }
         .mb-chart-panel {
           margin:0 0 18px; padding:15px; border-radius:18px;
-          border:1px solid rgba(214,177,94,.24);
-          background:linear-gradient(145deg,rgba(28,22,10,.88),rgba(8,7,5,.94));
+          border:1px solid rgba(57,255,136,.24);
+          background:linear-gradient(145deg,rgba(5,35,18,.9),rgba(2,12,6,.96));
           box-shadow:0 16px 42px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.045);
           backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
         }
         .mb-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; }
-        .mb-eyebrow { color:#d6b15e; font-size:9px; font-weight:900; letter-spacing:1.8px; }
+        .mb-eyebrow { color:#39ff88; font-size:9px; font-weight:900; letter-spacing:1.8px; }
         .mb-section-heading h2 { margin:5px 0 0; color:#fff4d5; font-size:17px; letter-spacing:.3px; }
-        .mb-section-heading h2 span { color:#b69b5e; font-size:10px; letter-spacing:1.3px; margin-left:5px; }
-        .mb-live-pill { display:inline-flex; align-items:center; gap:7px; color:#83e8c2; font-size:9px; font-weight:900; letter-spacing:1.2px; padding:7px 10px; border:1px solid rgba(76,220,173,.22); border-radius:999px; background:rgba(30,180,130,.08); }
+        .mb-section-heading h2 span { color:#7dffad; font-size:10px; letter-spacing:1.3px; margin-left:5px; }
+        .mb-live-pill { display:inline-flex; align-items:center; gap:7px; color:#83e8c2; font-size:9px; font-weight:900; letter-spacing:1.2px; padding:7px 10px; border:1px solid rgba(76,220,173,.22); border-radius:999px; background:rgba(20,220,105,.1); }
         .mb-live-pill i { width:6px; height:6px; border-radius:50%; background:#54e2b0; box-shadow:0 0 10px #54e2b0; }
         .mb-signal-panel, .mb-performance-panel, .mb-history-panel {
-          border-color:rgba(214,177,94,.24) !important;
-          background:linear-gradient(150deg,rgba(25,20,10,.93),rgba(7,6,4,.96)) !important;
+          border-color:rgba(57,255,136,.24) !important;
+          background:linear-gradient(150deg,rgba(5,28,14,.94),rgba(2,10,5,.97)) !important;
         }
         .mb-signal-panel { position:relative; overflow:hidden; }
         .mb-signal-panel:before, .mb-performance-panel:before, .mb-history-panel:before {
           content:""; display:block; height:1px; position:absolute; top:0; left:7%; right:7%;
-          background:linear-gradient(90deg,transparent,rgba(241,213,138,.68),transparent);
+          background:linear-gradient(90deg,transparent,rgba(183,255,213,.68),transparent);
         }
         .mb-performance-panel, .mb-history-panel { position:relative; overflow:hidden; }
         .mb-chart-panel > div:last-child { max-width:100%; }
@@ -3081,7 +3081,7 @@ export default function Home() {
         }
 
         ::selection {
-          background: rgba(214, 177, 94, 0.28);
+          background: rgba(57, 255, 136, 0.28);
           color: #fff;
         }
       `}</style>
