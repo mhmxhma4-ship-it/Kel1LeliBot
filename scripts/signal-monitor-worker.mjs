@@ -2,14 +2,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createHmac } from "node:crypto";
 
 const baseUrl = (process.env.KELI_APP_URL || "").replace(/\/$/, "");
-const cronSecret = process.env.CRON_SECRET || "";
 const accessSecret = process.env.ACCESS_ADMIN_SECRET || "";
 const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const intervalMs = Math.max(1000, Math.min(30000, Number(process.env.AUTOMATION_WORKER_INTERVAL_MS || 2000)));
 
-if (!baseUrl || !cronSecret || !accessSecret || !supabaseUrl || !serviceKey) {
-  console.error("Worker configuration missing: KELI_APP_URL, CRON_SECRET, ACCESS_ADMIN_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.");
+if (!baseUrl || !accessSecret || !supabaseUrl || !serviceKey) {
+  console.error("Worker configuration missing: KELI_APP_URL, ACCESS_ADMIN_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.");
   process.exit(1);
 }
 let stopping = false;
