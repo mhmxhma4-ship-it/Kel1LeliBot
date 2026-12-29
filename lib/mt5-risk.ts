@@ -1,4 +1,26 @@
 export const DEFAULT_MAX_RISK_PERCENT = 1;
+export const SMALL_ACCOUNT_EQUITY_LIMIT_USD = 20;
+export const SMALL_ACCOUNT_MAX_RISK_PERCENT = 0.5;
+export const SMALL_ACCOUNT_COST_BUFFER = 1.2;
+
+export function getCapitalProtectionLimits(equity: number): {
+  riskPercent: number;
+  costBuffer: number;
+  smallAccount: boolean;
+  riskBudgetUsd: number | null;
+} {
+  const smallAccount = Number.isFinite(equity) && equity > 0 &&
+    equity <= SMALL_ACCOUNT_EQUITY_LIMIT_USD;
+  const riskPercent = smallAccount
+    ? SMALL_ACCOUNT_MAX_RISK_PERCENT
+    : DEFAULT_MAX_RISK_PERCENT;
+  return {
+    riskPercent,
+    costBuffer: smallAccount ? SMALL_ACCOUNT_COST_BUFFER : 1,
+    smallAccount,
+    riskBudgetUsd: getRiskBudgetUsd(equity, riskPercent),
+  };
+}
 
 export function getContractSize(symbolInfo: any): number | null {
   const value = Number(

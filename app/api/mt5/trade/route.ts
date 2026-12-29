@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getKeliAccessId, hasValidKeliAccess } from "@/lib/mt5-auth";
 import { getMT5Connection } from "@/lib/mt5-connections";
 import { getMetaRpcSnapshot, metaRpc } from "@/lib/metarpc";
-import { estimateStopLossRiskUsd, getContractSize, getRiskBudgetUsd, money } from "@/lib/mt5-risk";
+import { estimateStopLossRiskUsd, getCapitalProtectionLimits, getContractSize, money } from "@/lib/mt5-risk";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -347,10 +347,14 @@ export async function POST(request: NextRequest) {
     // SAFE MODE: size risk from the broker's live contract specification.
     // Fail closed if contract size/equity is missing; never guess tick-value units.
     const contractSize = getContractSize(symbolInfo);
-    const riskBudget = getRiskBudgetUsd(snapshot.account.equity, 1);
-    const estimatedRisk = contractSize === null ? null : estimateStopLossRiskUsd({
+    const protection = getCapitalProtectionLimits(snapshot.account.equity);
+    const riskBudget = protection.riskBudgetUsd;
+    const rawEstimatedRisk = contractSize === null ? null : estimateStopLossRiskUsd({
       entry: entryPrice, stopLoss, volume, contractSize,
     });
+    const estimatedRisk = rawEstimatedRisk === null
+      ? null
+      : rawEstimatedRisk * protection.costBuffer;
     if (String(snapshot.account.currency || "").toUpperCase() !== "USD") {
       return fail("SAFE MODE: llogaritja e riskut kerkon llogari ne USD; urdhri u ndal.", 409);
     }
@@ -359,7 +363,7 @@ export async function POST(request: NextRequest) {
     }
     if (estimatedRisk > riskBudget) {
       return fail(
-        `SAFE MODE: rreziku i llogaritur ${money(estimatedRisk)} tejkalon limitin 1% (${money(riskBudget)}) me ${volume} lot. Urdhri nuk u hap.`,
+        `MADARA CAPITAL PROTECTION: rreziku i vleresuar me rezerve kostosh ${money(estimatedRisk)} tejkalon kufirin ${protection.riskPercent}% (${money(riskBudget)}) me ${volume} lot. Urdhri u refuzua.`,
         409
       );
     }
