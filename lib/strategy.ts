@@ -46,6 +46,9 @@ export type StrategyResult = {
     h4Trend: "BULLISH" | "BEARISH" | "NEUTRAL";
     volumePressure: "BUYERS" | "SELLERS" | "BALANCED" | "UNAVAILABLE";
     relativeVolume: number | null;
+    volatilityRatio: number | null;
+    momentumScore: number;
+    noTradeZone: boolean;
   };
 };
 
@@ -506,6 +509,20 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const m15Bull = m15BullVotes >= 2;
   const m15Bear = m15BearVotes >= 2;
 
+  // Volatility regime: avoid dead markets and abnormal volatility spikes.
+  const recentAtrValues = a5.atr.slice(Math.max(0, n5 - 20), n5)
+    .filter((v): v is number => v !== null && Number.isFinite(v) && v > 0);
+  const averageAtr = recentAtrValues.length
+    ? recentAtrValues.reduce((sum, value) => sum + value, 0) / recentAtrValues.length
+    : atr!;
+  const volatilityRatio = averageAtr > 0 ? atr! / averageAtr : 1;
+  const compressedEmaRange = Math.abs(m9! - m21!) < atr! * 0.10;
+  const recentRange = m5.slice(Math.max(0, n5 - 4), n5)
+    .reduce((sum, candle) => sum + candle.high - candle.low, 0) / 4;
+  const quietRange = recentRange < atr! * 0.38;
+  const noTradeZone = compressedEmaRange && quietRange;
+  const volatilityBlocked = volatilityRatio < 0.45 || volatilityRatio > 2.8;
+
   // Look for a recent return to the EMA9/EMA21 area, then a closed-candle reaction.
   const recentM5 = m5.slice(Math.max(0, n5 - 6), n5);
   const touchedBuyZone = recentM5.some((c) => c.low <= m21! + atr! * 0.30 && c.high >= m9! - atr! * 0.25);
@@ -550,6 +567,15 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const earlySellEntry = touchedSellZone && liveSellBreak && sellM1Votes >= 2 && sellNotChasing;
   const buyPullback = touchedBuyZone && (buyM5Reaction || earlyBuyEntry);
   const sellPullback = touchedSellZone && (sellM5Reaction || earlySellEntry);
+  const directionalM1Votes = Math.max(buyM1Votes, sellM1Votes);
+  const momentumScore = Math.max(0, Math.min(100,
+    directionalM1Votes * 22 +
+    (liveBuyBreak || liveSellBreak ? 18 : 0) +
+    (relativeVolume !== null && relativeVolume >= 1.2 ? 12 : 0) +
+    (Math.abs(rsi1! - 50) >= 8 ? 10 : 0) +
+    (h1Bull || h1Bear ? 8 : 0) +
+    (m15Bull || m15Bear ? 8 : 0)
+  ));
   const buyAllowed = !(h1Bear && m15Bear);
 
   // Smart Money Concepts: use only confirmed, closed M5 candles.
@@ -602,6 +628,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     recentBullishSweep, recentBearishSweep, recentBullishBreak, recentBearishBreak,
     bullishFvgActive, bearishFvgActive, bullishOrderBlockActive, bearishOrderBlockActive,
     session, h4Trend, volumePressure, relativeVolume,
+    volatilityRatio: roundIndicator(volatilityRatio), momentumScore, noTradeZone,
   };
   const sellAllowed = !(h1Bull && m15Bull);
 
@@ -609,16 +636,20 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   let confidence = 0;
   let setup = "WAIT: Po pritet rikthimi te EMA dhe reagimi i qiririt te mbyllur.";
 
-  if (buyPullback && buyM1Ready && buyAllowed && !(sellPullback && sellM1Ready && sellAllowed)) {
+  if (!volatilityBlocked && !noTradeZone && buyPullback && buyM1Ready && buyAllowed && !(sellPullback && sellM1Ready && sellAllowed)) {
     signal = "BUY";
     const smartVotes = [recentBullishSweep, recentBullishBreak, bullishFvgActive, bullishOrderBlockActive].filter(Boolean).length;
-    confidence = Math.min(94, (earlyBuyEntry && !buyM5Reaction ? 66 : 72) + (h1Bull ? 3 : 0) + (h4Bull ? 3 : 0) + (m15Bull ? 2 : 0) + (buyM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "BUYERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
+    confidence = Math.min(96, (earlyBuyEntry && !buyM5Reaction ? 66 : 72) + (h1Bull ? 3 : 0) + (h4Bull ? 3 : 0) + (m15Bull ? 2 : 0) + (buyM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "BUYERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0) + Math.round(momentumScore * 0.06));
     setup = `${earlyBuyEntry && !buyM5Reaction ? "EARLY BUY" : "Pullback bullish"}: ${earlyBuyEntry && !buyM5Reaction ? "M5 preku zonen EMA; M1 dha konfirmim te hershem" : "M5 reagoi nga zona EMA"}; M1 ${buyM1Votes}/3${liveBuyBreak ? ", live micro-break BUY" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
-  } else if (sellPullback && sellM1Ready && sellAllowed) {
+  } else if (!volatilityBlocked && !noTradeZone && sellPullback && sellM1Ready && sellAllowed) {
     signal = "SELL";
     const smartVotes = [recentBearishSweep, recentBearishBreak, bearishFvgActive, bearishOrderBlockActive].filter(Boolean).length;
-    confidence = Math.min(94, (earlySellEntry && !sellM5Reaction ? 66 : 72) + (h1Bear ? 3 : 0) + (h4Bear ? 3 : 0) + (m15Bear ? 2 : 0) + (sellM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "SELLERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
+    confidence = Math.min(96, (earlySellEntry && !sellM5Reaction ? 66 : 72) + (h1Bear ? 3 : 0) + (h4Bear ? 3 : 0) + (m15Bear ? 2 : 0) + (sellM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "SELLERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0) + Math.round(momentumScore * 0.06));
     setup = `${earlySellEntry && !sellM5Reaction ? "EARLY SELL" : "Pullback bearish"}: ${earlySellEntry && !sellM5Reaction ? "M5 preku zonen EMA; M1 dha konfirmim te hershem" : "M5 reagoi nga zona EMA"}; M1 ${sellM1Votes}/3${liveSellBreak ? ", live micro-break SELL" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
+  } else if (volatilityBlocked) {
+    setup = `WAIT: Volatility filter aktiv (${volatilityRatio.toFixed(2)}x mesatarja); shmanget tregu shume i qete ose levizja ekstreme.`;
+  } else if (noTradeZone) {
+    setup = "WAIT: No-Trade Zone; EMA-t jane te ngjeshura dhe tregu eshte ne range.";
   } else if (buyPullback && !buyAllowed) {
     setup = "WAIT: H1 dhe M15 jane fuqishem bearish; shmanget BUY kunder trendit.";
   } else if (sellPullback && !sellAllowed) {
@@ -634,7 +665,8 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const entry = c5.close;
   const sl = direction ? roundPrice(entry - direction * distance) : null;
   const tp1 = direction ? roundPrice(entry + direction * distance) : null;
-  const tp2 = direction ? roundPrice(entry + direction * distance * 2) : null;
+  const dynamicRewardMultiple = confidence >= 88 && momentumScore >= 82 ? 2.5 : confidence >= 78 && momentumScore >= 65 ? 2 : 1.5;
+  const tp2 = direction ? roundPrice(entry + direction * distance * dynamicRewardMultiple) : null;
 
   return {
     signal,
@@ -654,7 +686,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     atr: roundIndicator(atr),
     reason: signal === "WAIT"
       ? setup
-      : `${signal}: ${setup}; H1/M15 perdoren si kontekst, jo si konfirmim i detyrueshem. SL=1.5 ATR, TP1=1R, TP2=2R.`,
+      : `${signal}: ${setup}; H1/M15 kontekst; momentum ${momentumScore}/100; SL=1.5 ATR, TP1=1R, TP2=${dynamicRewardMultiple}R.`,
     timestamp: c5.datetime,
     signalAt: (_index: number) => signal,
     marketContext,
