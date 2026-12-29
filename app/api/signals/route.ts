@@ -9,104 +9,19 @@ import {
   Timeframe,
 } from "@/lib/multi-timeframe";
 import { analyzeSMC, SMCCandle } from "@/lib/smc";
-import { getKeliAccessId } from "@/lib/mt5-auth";
-import { getMT5Connection } from "@/lib/mt5-connections";
-import { metaRpc } from "@/lib/metarpc";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const COOKIE_NAME = "keli_access";
 
-function collectSymbolRows(value: any, depth = 0): any[] {
-  if (depth > 5 || value == null) return [];
-  if (Array.isArray(value)) {
-    if (value.some((item) => item && typeof item === "object" &&
-      ["name", "symbol", "symbolName"].some((key) => typeof item[key] === "string"))) return value;
-    return value.flatMap((item) => collectSymbolRows(item, depth + 1));
-  }
-  if (typeof value !== "object") return [];
-  for (const key of ["symbolInfos", "symbolInfosList", "symbols", "items", "results", "data"]) {
-    if (value[key] != null) {
-      const found = collectSymbolRows(value[key], depth + 1);
-      if (found.length) return found;
-    }
-  }
-  return [];
-}
-
-function symbolNameOf(item: any): string {
-  return String(item?.name ?? item?.symbolName ?? item?.symbol ?? item?.Name ?? "").trim();
-}
-
-function resolveGoldSymbol(rows: any[]): any | null {
-  const valid = rows.filter((item) => symbolNameOf(item) && item.exist !== false);
-  return valid.find((item) => symbolNameOf(item).toUpperCase() === "XAUUSD") ??
-    valid.find((item) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ??
-    valid.find((item) => symbolNameOf(item).toUpperCase() === "GOLD") ??
-    valid.find((item) => /^GOLD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ?? null;
-}
-
-type GoldLiveQuote = {
-  price: number;
-  updatedAt: string;
-};
-
-async function fetchGoldApiPrice(): Promise<GoldLiveQuote> {
-  const response = await fetch("https://api.gold-api.com/price/XAU", {
-    method: "GET",
-    cache: "no-store",
-    signal: AbortSignal.timeout(8000),
-    headers: { Accept: "application/json" },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Gold API returned HTTP ${response.status}.`);
-  }
-
-  const data = await response.json();
-  const price = Number(data?.price);
-  if (!Number.isFinite(price) || price <= 0) {
-    throw new Error("Gold API returned an invalid XAU price.");
-  }
-
-  const providerUpdatedAt = data?.updatedAt ? Date.parse(data.updatedAt) : NaN;
-  return {
-    price,
-    updatedAt: Number.isFinite(providerUpdatedAt)
-      ? new Date(providerUpdatedAt).toISOString()
-      : new Date().toISOString(),
-  };
-}
-
-async function fetchMT5GoldSymbol(terminalId: string): Promise<string> {
-  const symbolRows: any[] = [];
-  for (const candidate of ["XAUUSD", "XAUUSD.s", "GOLD"]) {
-    try {
-      const response = await metaRpc("/SymbolParamsMany", { symbolName: candidate }, terminalId);
-      symbolRows.push(...collectSymbolRows(response));
-    } catch {
-      // Continue: brokers use different names for gold.
-    }
-  }
-
-  if (!resolveGoldSymbol(symbolRows)) {
-    const inventory = await metaRpc("/SymbolParamsMany", {}, terminalId);
-    symbolRows.push(...collectSymbolRows(inventory));
-  }
-
-  const symbolInfo = resolveGoldSymbol(symbolRows);
-  if (!symbolInfo || symbolInfo.exist === false) {
-    throw new Error("MT5 nuk gjeti simbolin XAUUSD ose GOLD per historikun.");
-  }
-
-  const brokerSymbol = symbolNameOf(symbolInfo);
-  const selected = await metaRpc("/SymbolSelect", { symbol: brokerSymbol, select: true }, terminalId);
-  if (selected?.success === false) {
-    throw new Error(`MT5 nuk arriti te aktivizoje ${brokerSymbol} ne Market Watch.`);
-  }
-
-  return brokerSymbol;
+type GoldLiveQuote={price:number;bid:number;ask:number;updatedAt:string;source:string};
+async function fetchBiquotePrice():Promise<GoldLiveQuote>{
+ const res=await fetch("https://biquote.io/api/XAUUSD?allowStale=false",{cache:"no-store",signal:AbortSignal.timeout(8000),headers:{Accept:"application/json"}});
+ if(!res.ok)throw new Error(`Biquote quote returned HTTP ${res.status}; price is unavailable or stale.`);
+ const d=await res.json(),price=Number(d?.mid),bid=Number(d?.bid),ask=Number(d?.ask),t=Date.parse(String(d?.timestamp??""));
+ if(![price,bid,ask].every(x=>Number.isFinite(x)&&x>0)||!Number.isFinite(t)||Date.now()-t>300000||t>Date.now()+60000)throw new Error("Biquote returned an invalid or stale XAUUSD quote.");
+ return {price,bid,ask,updatedAt:new Date(t).toISOString(),source:String(d?.source??"Biquote")};
 }
 
 function roundToTwo(
@@ -159,56 +74,28 @@ function hasValidSession(request: NextRequest): boolean {
   }
 }
 
-/* ---------------------------------
-   MT5 / METARPC - HISTORICAL CANDLES
----------------------------------- */
-
-function extractPriceBars(raw: any): any[] {
-  const values=[raw?.bars,raw?.Bars,raw?.priceBars,raw?.rates,raw?.Rates,raw?.items,
-    raw?.data?.bars,raw?.data?.Bars,raw?.data?.rates,raw?.data?.Rates,raw?.data?.items,
-    raw?.data,raw?.result?.bars,raw?.result?.Bars,raw?.result?.rates,raw];
-  return values.find(Array.isArray) ?? [];
+/* BIQUOTE CLOSED OHLC */
+const BIQUOTE_FRAMES=["M1","M5","M15","H1","H4"] as const;
+type BiquoteFrame=typeof BIQUOTE_FRAMES[number];
+const BIQUOTE_INTERVALS:Record<BiquoteFrame,string>={M1:"1m",M5:"5m",M15:"15m",H1:"1h",H4:"4h"};
+const BIQUOTE_LIMITS:Record<BiquoteFrame,number>={M1:300,M5:288,M15:192,H1:168,H4:180};
+const BIQUOTE_MINIMUMS:Record<BiquoteFrame,number>={M1:220,M5:220,M15:50,H1:50,H4:50};
+function utcIso(v:unknown):string|null{if(typeof v!=="string"||!v.trim())return null;const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toISOString():null;}
+function normalizeBiquoteBars(raw:any):Candle[]{
+ const bars=Array.isArray(raw?.bars)?raw.bars:[],out:Candle[]=[];
+ for(const x of bars){if(!x||typeof x!=="object"||x.isOpen===true)continue;const datetime=utcIso(x.openTime),open=Number(x.open),high=Number(x.high),low=Number(x.low),close=Number(x.close),volume=Number(x.tickVolume??x.volume);
+ if(!datetime||![open,high,low,close].every(Number.isFinite)||open<=0||high<=0||low<=0||close<=0||high<Math.max(open,close,low)||low>Math.min(open,close,high))continue;
+ out.push({datetime,open,high,low,close,...(Number.isFinite(volume)&&volume>=0?{volume}:{})});}
+ const unique=new Map<string,Candle>();for(const x of out)unique.set(x.datetime,x);return [...unique.values()].sort((x,y)=>Date.parse(x.datetime)-Date.parse(y.datetime));
 }
-function utcIso(value:any):string|null {
-  if(typeof value==="number"&&Number.isFinite(value)&&value>0){
-    const d=new Date(value>1e12?value:value*1000); return Number.isNaN(d.getTime())?null:d.toISOString();
-  }
-  if(typeof value==="string"&&value.trim()){
-    const s=value.trim(), zoned=/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s);
-    const d=new Date(zoned?s:(s.includes(" ")?s.replace(" ","T"):s)+"Z");
-    return Number.isNaN(d.getTime())?null:d.toISOString();
-  }
-  return null;
+async function fetchBiquoteTimeframe(frame:BiquoteFrame):Promise<Candle[]>{
+ const q=new URLSearchParams({interval:BIQUOTE_INTERVALS[frame],limit:String(BIQUOTE_LIMITS[frame])});
+ const res=await fetch(`https://biquote.io/api/XAUUSD/ohlc?${q}`,{cache:"no-store",signal:AbortSignal.timeout(12000),headers:{Accept:"application/json"}});
+ if(!res.ok)throw new Error(`${frame}: Biquote OHLC HTTP ${res.status}.`);
+ const candles=normalizeBiquoteBars(await res.json());if(candles.length<BIQUOTE_MINIMUMS[frame])throw new Error(`${frame}: vetem ${candles.length} qirinj te mbyllur; duhen ${BIQUOTE_MINIMUMS[frame]}.`);
+ return candles;
 }
-const MT5_FRAMES=["M1","M5","M15","H1","H4"] as const;
-type MT5Frame=typeof MT5_FRAMES[number];
-const MT5_CODES:Record<MT5Frame,number>={M1:1,M5:5,M15:15,H1:16385,H4:16388};
-const FRAME_MS:Record<MT5Frame,number>={M1:60000,M5:300000,M15:900000,H1:3600000,H4:14400000};
-function normalizeMT5Bars(raw:any,frame:MT5Frame):Candle[]{
-  const duration=FRAME_MS[frame], out:Candle[]=[];
-  for(const row of extractPriceBars(raw)){
-    if(!row||typeof row!=="object")continue;
-    const datetime=utcIso(row.timeUtc??row.time_utc??row.TimeUtc??row.time??row.Time??row.datetime??row.dateTime??row.timestamp);
-    const open=Number(row.open??row.Open),high=Number(row.high??row.High),low=Number(row.low??row.Low),close=Number(row.close??row.Close);
-    const volume=Number(row.tickVolume??row.tick_volume??row.realVolume??row.volume??row.Volume);
-    if(!datetime||![open,high,low,close].every(Number.isFinite)||open<=0||high<=0||low<=0||close<=0||
-      high<Math.max(open,close,low)||low>Math.min(open,close,high))continue;
-    if(Date.parse(datetime)+duration>Date.now())continue;
-    out.push({datetime,open,high,low,close,...(Number.isFinite(volume)&&volume>=0?{volume}:{})});
-  }
-  const unique=new Map<string,Candle>(); for(const c of out)unique.set(c.datetime,c);
-  return [...unique.values()].sort((a,b)=>Date.parse(a.datetime)-Date.parse(b.datetime));
-}
-async function fetchMT5Timeframe(frame:MT5Frame,symbol:string,terminalId:string):Promise<Candle[]>{
-  const to=new Date(),from=new Date(to.getTime()-FRAME_MS[frame]*600);
-  const raw=await metaRpc("/PriceHistory",{symbol,timeframe:MT5_CODES[frame],fromTimeUtc:Math.floor(from.getTime()/1000),toTimeUtc:Math.floor(to.getTime()/1000),maxBars:600},terminalId);
-  const candles=normalizeMT5Bars(raw,frame);
-  if(candles.length<220)throw new Error(`${frame}: MT5 ktheu ${candles.length} qirinj te mbyllur; nevojiten 220.`);
-  return candles;
-}
-function toSMCCandles(candles:Candle[]):SMCCandle[]{
-  return candles.map(c=>({time:Date.parse(c.datetime),open:c.open,high:c.high,low:c.low,close:c.close,volume:c.volume}));
-}
+function toSMCCandles(c:Candle[]):SMCCandle[]{return c.map(x=>({time:Date.parse(x.datetime),open:x.open,high:x.high,low:x.low,close:x.close,volume:x.volume}));}
 
 /* ---------------------------------
    SIGNAL API
@@ -226,45 +113,12 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const accessId = getKeliAccessId(request.cookies.get(COOKIE_NAME)?.value);
-    if (!accessId) {
-      return NextResponse.json(
-        { error: "Dil dhe hyr perseri me kodin tend te aksesit per te lidhur MT5." },
-        { status: 401 }
-      );
-    }
-
-    const mt5Connection = await getMT5Connection(accessId);
-    if (!mt5Connection) {
-      return NextResponse.json(
-        { error: "Lidh fillimisht llogarine tende MT5. Cmimi live merret vetem nga MT5." },
-        { status: 409 }
-      );
-    }
-
-    // Live quote comes from the configured price API; OHLC history stays on the user's MT5 broker.
-    const [livePrice, brokerSymbol] = await Promise.all([
-      fetchGoldApiPrice(),
-      fetchMT5GoldSymbol(mt5Connection.terminal_id),
-    ]);
-    const results = await Promise.allSettled(MT5_FRAMES.map(frame =>
-      fetchMT5Timeframe(frame,brokerSymbol,mt5Connection.terminal_id)));
-    const candlesByMT5Frame:Record<MT5Frame,Candle[]>={M1:[],M5:[],M15:[],H1:[],H4:[]};
-    const fetchErrors:string[]=[];
-    results.forEach((result,index)=>{
-      const frame=MT5_FRAMES[index];
-      if(result.status==="fulfilled")candlesByMT5Frame[frame]=result.value;
-      else fetchErrors.push(result.reason instanceof Error?result.reason.message:`${frame}: Gabim gjate marrjes se historikut MT5.`);
-    });
-    const candlesByTimeframe={M5:candlesByMT5Frame.M5,M15:candlesByMT5Frame.M15,H1:candlesByMT5Frame.H1,H4:candlesByMT5Frame.H4} as Record<Timeframe,Candle[]>;
-    const multiTimeframe=analyzeMultiTimeframe(candlesByTimeframe);
-    const m5Candles=candlesByMT5Frame.M5;
-    if([candlesByMT5Frame.M1,candlesByMT5Frame.M5,candlesByMT5Frame.M15,candlesByMT5Frame.H1].some(c=>c.length<220)){
-      return NextResponse.json({error:fetchErrors.join(" | ")||"MT5 nuk ktheu histori te mjaftueshme te mbyllur per M1/M5/M15/H1.",multiTimeframe,
-        candlesReceived:{M1:candlesByMT5Frame.M1.length,M5:m5Candles.length,M15:candlesByMT5Frame.M15.length,H1:candlesByMT5Frame.H1.length,H4:candlesByMT5Frame.H4.length}},{status:502});
-    }
+    const [livePrice,...frames]=await Promise.all([fetchBiquotePrice(),...BIQUOTE_FRAMES.map(f=>fetchBiquoteTimeframe(f))]);
+    const candlesByFrame=Object.fromEntries(BIQUOTE_FRAMES.map((f,i)=>[f,frames[i]])) as Record<BiquoteFrame,Candle[]>;
+    const candlesByTimeframe={M5:candlesByFrame.M5,M15:candlesByFrame.M15,H1:candlesByFrame.H1,H4:candlesByFrame.H4} as Record<Timeframe,Candle[]>;
+    const multiTimeframe=analyzeMultiTimeframe(candlesByTimeframe),m5Candles=candlesByFrame.M5;
     const baseResult=analyzeCandles(m5Candles);
-    const strategyResult=analyzeHybridStrategy({M1:candlesByMT5Frame.M1,M5:m5Candles,M15:candlesByMT5Frame.M15,H1:candlesByMT5Frame.H1,H4:candlesByMT5Frame.H4});
+    const strategyResult=analyzeHybridStrategy({M1:candlesByFrame.M1,M5:m5Candles,M15:candlesByFrame.M15,H1:candlesByFrame.H1,H4:candlesByFrame.H4});
 
     const displayedPrice = livePrice.price;
 
@@ -284,11 +138,11 @@ export async function GET(request: NextRequest) {
 
       ...baseResult,
 
-      // Cmimi live merret nga i njejti Gold API si MADARA GOLD.
+      // Cmimi live merret nga Biquote XAUUSD.
       price: roundToTwo(displayedPrice),
-      bid: null,
-      ask: null,
-      brokerSymbol,
+      bid: roundToTwo(livePrice.bid),
+      ask: roundToTwo(livePrice.ask),
+      brokerSymbol: "XAUUSD",
 
       signal: strategyResult.signal,
       confidence: strategyResult.confidence,
@@ -307,14 +161,14 @@ export async function GET(request: NextRequest) {
 
       trend: strategyResult.signal === "BUY" ? "BULLISH" : strategyResult.signal === "SELL" ? "BEARISH" : multiTimeframe.trend,
       alignment: multiTimeframe.alignment,
-      confirmations: ["M5 pullback reaction","M1 early trigger","BOS/CHoCH market structure","Liquidity sweep","FVG / Order Block zones","London / New York session context","H4 directional context","MT5 tick-volume pressure"],
+      confirmations: ["M5 pullback reaction","M1 early trigger","BOS/CHoCH market structure","Liquidity sweep","FVG / Order Block zones","London / New York session context","H4 directional context","Biquote tick-volume pressure"],
       marketContext: strategyResult.marketContext ?? null,
       warnings,
 
       timeframes: multiTimeframe.timeframes,
       entry: { ...multiTimeframe.entry, signal: strategyResult.signal, price: strategyResult.price, confidence: strategyResult.confidence, reason: strategyResult.reason, timestamp: strategyResult.timestamp },
 
-      priceSource: "Gold API (api.gold-api.com)",
+      priceSource: `Biquote (${livePrice.source})`,
       livePriceUpdatedAt: livePrice.updatedAt,
 
       smc: {
@@ -333,11 +187,11 @@ export async function GET(request: NextRequest) {
       },
 
       candlesReceived: {
-        M1: candlesByMT5Frame.M1.length,
-        M5: candlesByMT5Frame.M5.length,
-        M15: candlesByMT5Frame.M15.length,
-        H1: candlesByMT5Frame.H1.length,
-        H4: candlesByMT5Frame.H4.length,
+        M1: candlesByFrame.M1.length,
+        M5: candlesByFrame.M5.length,
+        M15: candlesByFrame.M15.length,
+        H1: candlesByFrame.H1.length,
+        H4: candlesByFrame.H4.length,
       },
 
       interval: "multi-timeframe",
