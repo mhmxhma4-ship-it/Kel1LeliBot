@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import MT5AutoClose from "@/components/MT5AutoClose";
+import GoldChart from "@/components/GoldChart";
 
 const MATRIX_STREAMS = [
   "01 ﾏﾀﾞﾗ 10 ﾏﾀﾞﾗ 01 ﾊｯｶｰ 10 01 ﾏﾀﾞﾗ",
@@ -2626,6 +2627,9 @@ export default function Home() {
           </div>
         </section>
 
+        <div style={{ marginBottom: 20 }}>
+          <GoldChart />
+        </div>
         )}
 
         {activePage === "performance" && (
