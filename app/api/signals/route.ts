@@ -9,6 +9,7 @@ import {
   Timeframe,
 } from "@/lib/multi-timeframe";
 import { analyzeSMC, SMCCandle } from "@/lib/smc";
+import { notifyOnSignalTransition } from "@/lib/push-notifications";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -198,6 +199,19 @@ export async function GET(request: NextRequest) {
       updatedAt: new Date().toISOString(),
       latestCandleAt,
     };
+
+    if (strategyResult.signal === "BUY" || strategyResult.signal === "SELL" || strategyResult.signal === "WAIT") {
+      try {
+        await notifyOnSignalTransition({
+          signal: strategyResult.signal,
+          price: responseData.price,
+          confidence: strategyResult.confidence,
+          timestamp: responseData.updatedAt,
+        });
+      } catch (pushError) {
+        console.error("Push signal dispatch failed:", pushError);
+      }
+    }
 
     return NextResponse.json(responseData, {
       headers: {
