@@ -22,6 +22,7 @@ export type TimeframeResult = {
   confidence: number;
   ema9: number | null;
   ema21: number | null;
+  ema50: number | null;
   ema200: number | null;
   rsi: number | null;
   reason: string;
@@ -52,6 +53,7 @@ function emptyResult(
     confidence: 0,
     ema9: null,
     ema21: null,
+    ema50: null,
     ema200: null,
     rsi: null,
     reason,
@@ -64,10 +66,10 @@ function analyzeTimeframe(
   candles: Candle[]
 ): TimeframeResult {
   try {
-    if (!Array.isArray(candles) || candles.length < 220) {
+    if (!Array.isArray(candles) || candles.length < 50) {
       return emptyResult(
         timeframe,
-        `Nevojiten 220 qirinj. Disponibel: ${
+        `Nevojiten 50 qirinj. Disponibel: ${
           Array.isArray(candles) ? candles.length : 0
         }.`
       );
@@ -82,6 +84,7 @@ function analyzeTimeframe(
       confidence: analysis.confidence,
       ema9: analysis.ema9,
       ema21: analysis.ema21,
+      ema50: analysis.ema50,
       ema200: analysis.ema200,
       rsi: analysis.rsi,
       reason: analysis.reason,
@@ -107,8 +110,8 @@ function getTrend(
       item.price !== null &&
       item.ema9 !== null &&
       item.ema21 !== null &&
-      item.ema200 !== null &&
-      item.price > item.ema200 &&
+      (item.ema200 ?? item.ema50) !== null &&
+      item.price > (item.ema200 ?? item.ema50) &&
       item.ema9 > item.ema21
   ).length;
 
@@ -117,8 +120,8 @@ function getTrend(
       item.price !== null &&
       item.ema9 !== null &&
       item.ema21 !== null &&
-      item.ema200 !== null &&
-      item.price < item.ema200 &&
+      (item.ema200 ?? item.ema50) !== null &&
+      item.price < (item.ema200 ?? item.ema50) &&
       item.ema9 < item.ema21
   ).length;
 
@@ -175,8 +178,8 @@ export function analyzeMultiTimeframe(
       item.price !== null &&
       item.ema9 !== null &&
       item.ema21 !== null &&
-      item.ema200 !== null &&
-      item.price > item.ema200 &&
+      (item.ema200 ?? item.ema50) !== null &&
+      item.price > (item.ema200 ?? item.ema50) &&
       item.ema9 > item.ema21
   ).length;
   const bearishHigher = higherTimeframes.filter(
@@ -184,15 +187,16 @@ export function analyzeMultiTimeframe(
       item.price !== null &&
       item.ema9 !== null &&
       item.ema21 !== null &&
-      item.ema200 !== null &&
-      item.price < item.ema200 &&
+      (item.ema200 ?? item.ema50) !== null &&
+      item.price < (item.ema200 ?? item.ema50) &&
       item.ema9 < item.ema21
   ).length;
 
   const higherTrend = (item: TimeframeResult): "BULLISH" | "BEARISH" | "NEUTRAL" => {
-    if (item.price === null || item.ema9 === null || item.ema21 === null || item.ema200 === null) return "NEUTRAL";
-    if (item.price > item.ema200 && item.ema9 > item.ema21) return "BULLISH";
-    if (item.price < item.ema200 && item.ema9 < item.ema21) return "BEARISH";
+    const longTrend = item.ema200 ?? item.ema50;
+    if (item.price === null || item.ema9 === null || item.ema21 === null || longTrend === null) return "NEUTRAL";
+    if (item.price > longTrend && item.ema9 > item.ema21) return "BULLISH";
+    if (item.price < longTrend && item.ema9 < item.ema21) return "BEARISH";
     return "NEUTRAL";
   };
 
