@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getKeliAccessId, hasValidKeliAccess } from "@/lib/mt5-auth";
 import { getMT5Connection } from "@/lib/mt5-connections";
 import { getMetaRpcSnapshot, metaRpc } from "@/lib/metarpc";
+import { estimateStopLossRiskUsd, getContractSize, getRiskBudgetUsd, money } from "@/lib/mt5-risk";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -151,8 +152,8 @@ export async function POST(request: NextRequest) {
   if (!Number.isFinite(candleTime) || candleAgeMs < -60000 || candleAgeMs > 10 * 60 * 1000) {
     return fail("Sinjali eshte i vjeter ose koha e qiririt nuk eshte valide.");
   }
-  if (!Number.isFinite(confidence) || confidence < 50) {
-    return fail("Confidence eshte nen pragun minimal 50.");
+  if (!Number.isFinite(confidence) || confidence < 80) {
+    return fail("SAFE MODE: Confidence duhet te jete te pakten 80/100. Sinjali u refuzua.");
   }
   if (!Number.isFinite(atrInput) || atrInput <= 0) {
     return fail("Sinjali nuk ka ATR valide per llogaritjen e Stop Loss dhe Take Profit.");
@@ -313,7 +314,7 @@ export async function POST(request: NextRequest) {
     // Dynamic spread guard: compare the live broker spread with M5 ATR.
     // The absolute floor avoids rejecting normal gold spreads on finer-point symbols.
     const liveSpread = ask - bid;
-    const maxAllowedSpread = Math.max(atrInput * 0.20, point * 30);
+    const maxAllowedSpread = Math.max(point * 5, Math.min(atrInput * 0.20, 0.15));
     if (!Number.isFinite(liveSpread) || liveSpread <= 0 || liveSpread > maxAllowedSpread) {
       return fail(
         `Hyrja u bllokua nga Spread Protection: spread aktual ${roundToDigits(liveSpread, digits)}, maksimumi i lejuar ${roundToDigits(maxAllowedSpread, digits)}. Prit kushte me te mira.`,
@@ -337,6 +338,26 @@ export async function POST(request: NextRequest) {
     }
     if (signal === "SELL" && !(stopLoss > ask + minDistance && takeProfit < bid - minDistance)) {
       return fail("SELL u bllokua: SL/TP nuk kalojne distancen minimale te brokerit.", 409);
+    }
+
+    // SAFE MODE: size risk from the broker's live contract specification.
+    // Fail closed if contract size/equity is missing; never guess tick-value units.
+    const contractSize = getContractSize(symbolInfo);
+    const riskBudget = getRiskBudgetUsd(snapshot.account.equity, 1);
+    const estimatedRisk = contractSize === null ? null : estimateStopLossRiskUsd({
+      entry: entryPrice, stopLoss, volume, contractSize,
+    });
+    if (String(snapshot.account.currency || "").toUpperCase() !== "USD") {
+      return fail("SAFE MODE: llogaritja e riskut kerkon llogari ne USD; urdhri u ndal.", 409);
+    }
+    if (contractSize === null || riskBudget === null || estimatedRisk === null) {
+      return fail("SAFE MODE: mungon Contract Size ose Equity valide nga MT5. Nuk behet hamendesim i riskut.", 409);
+    }
+    if (estimatedRisk > riskBudget) {
+      return fail(
+        `SAFE MODE: rreziku i llogaritur ${money(estimatedRisk)} tejkalon limitin 1% (${money(riskBudget)}) me ${volume} lot. Urdhri nuk u hap.`,
+        409
+      );
     }
 
     let claimed = await claimTrade(
