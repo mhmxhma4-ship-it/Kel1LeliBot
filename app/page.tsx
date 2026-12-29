@@ -4,6 +4,46 @@ import { useCallback, useEffect, useState } from "react";
 
 import MT5AutoClose from "@/components/MT5AutoClose";
 
+const MATRIX_STREAMS = [
+  "01 ﾏﾀﾞﾗ 10 ﾏﾀﾞﾗ 01 ﾊｯｶｰ 10 01 ﾏﾀﾞﾗ",
+  "10 ﾊｯｶｰ 01 ﾏﾀﾞﾗ 11 00 01 10 ﾊｯｶｰ",
+  "ﾏﾀﾞﾗ 01 10 11 ﾊｯｶｰ 00 01 ﾏﾀﾞﾗ 10",
+  "01 10 01 ﾏﾀﾞﾗ 11 ﾊｯｶｰ 00 10 01",
+  "ﾊｯｶｰ 10 01 ﾏﾀﾞﾗ 00 11 01 10 ﾏﾀﾞﾗ",
+  "11 00 ﾏﾀﾞﾗ 01 10 ﾊｯｶｰ 01 11 00",
+  "01 ﾊｯｶｰ 10 ﾏﾀﾞﾗ 01 00 11 10 01",
+  "10 01 11 ﾏﾀﾞﾗ ﾊｯｶｰ 00 01 10 11",
+  "ﾏﾀﾞﾗ 10 01 00 ﾊｯｶｰ 11 01 10 ﾏﾀﾞﾗ",
+  "01 11 ﾊｯｶｰ 10 00 ﾏﾀﾞﾗ 01 10 01",
+  "10 ﾏﾀﾞﾗ 01 11 ﾊｯｶｰ 00 10 01 11",
+  "00 01 10 ﾏﾀﾞﾗ 11 ﾊｯｶｰ 01 00 10",
+  "ﾊｯｶｰ 01 10 00 ﾏﾀﾞﾗ 11 01 10 00",
+  "11 10 01 ﾏﾀﾞﾗ 00 ﾊｯｶｰ 10 01 11",
+  "01 00 ﾊｯｶｰ 10 ﾏﾀﾞﾗ 11 01 00 10",
+  "ﾏﾀﾞﾗ 11 01 10 ﾊｯｶｰ 00 01 11 10",
+  "10 01 ﾊｯｶｰ 11 ﾏﾀﾞﾗ 00 10 01 11",
+  "01 ﾏﾀﾞﾗ 00 10 ﾊｯｶｰ 11 01 10 00",
+];
+
+function MatrixRain() {
+  return (
+    <div className="kl-matrix-rain" aria-hidden="true">
+      {MATRIX_STREAMS.map((stream, index) => (
+        <span
+          key={index}
+          style={{
+            left: `${(index / MATRIX_STREAMS.length) * 100}%`,
+            animationDuration: `${11 + (index % 7) * 2.2}s`,
+            animationDelay: `-${(index % 9) * 1.8}s`,
+          }}
+        >
+          {stream}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 type Lang =
   | "sq" | "en" | "el" | "it" | "es" | "pt" | "fr"
   | "de" | "tr" | "ar" | "ru" | "pt-BR" | "ja" | "zh";
@@ -1269,6 +1309,7 @@ export default function Home() {
           direction: language === "ar" ? "rtl" : "ltr",
         }}
       >
+        <MatrixRain />
         <div
           aria-hidden="true"
           style={{
@@ -1609,6 +1650,24 @@ export default function Home() {
         </div>
 
         <style jsx global>{`
+        .kl-matrix-rain {
+          position: fixed; inset: 0; z-index: 0; overflow: hidden;
+          pointer-events: none; opacity: 0.23;
+          mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 82%, transparent);
+          -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 82%, transparent);
+        }
+        .kl-matrix-rain span {
+          position: absolute; top: -125%; display: block; color: #d6b15e;
+          font: 700 10px/2.1 ui-monospace, SFMono-Regular, Menlo, monospace;
+          letter-spacing: 3px; writing-mode: vertical-rl; white-space: pre;
+          text-shadow: 0 0 7px rgba(214,177,94,.85), 0 0 18px rgba(214,177,94,.35);
+          animation: klMatrixFall linear infinite; user-select: none;
+        }
+        @keyframes klMatrixFall {
+          from { transform: translate3d(0, -5vh, 0); }
+          to { transform: translate3d(0, 235vh, 0); }
+        }
+
           * {
             box-sizing: border-box;
           }
@@ -1921,6 +1980,7 @@ export default function Home() {
         direction: language === "ar" ? "rtl" : "ltr",
       }}
     >
+      <MatrixRain />
       <div className="kl-dashboard-shell" style={{ maxWidth: 1320, margin: "0 auto" }}>
         <header
           style={{
@@ -2876,6 +2936,24 @@ export default function Home() {
       </div>
 
       <style jsx global>{`
+        .kl-matrix-rain {
+          position: fixed; inset: 0; z-index: 0; overflow: hidden;
+          pointer-events: none; opacity: 0.23;
+          mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 82%, transparent);
+          -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 82%, transparent);
+        }
+        .kl-matrix-rain span {
+          position: absolute; top: -125%; display: block; color: #d6b15e;
+          font: 700 10px/2.1 ui-monospace, SFMono-Regular, Menlo, monospace;
+          letter-spacing: 3px; writing-mode: vertical-rl; white-space: pre;
+          text-shadow: 0 0 7px rgba(214,177,94,.85), 0 0 18px rgba(214,177,94,.35);
+          animation: klMatrixFall linear infinite; user-select: none;
+        }
+        @keyframes klMatrixFall {
+          from { transform: translate3d(0, -5vh, 0); }
+          to { transform: translate3d(0, 235vh, 0); }
+        }
+
         * {
           box-sizing: border-box;
         }
@@ -2916,46 +2994,46 @@ export default function Home() {
         }
 
         .kl-dashboard-shell button:hover:not(:disabled) {
-          border-color: rgba(72, 205, 255, 0.55) !important;
-          box-shadow: 0 0 18px rgba(44, 180, 255, 0.10);
+          border-color: rgba(214, 177, 94, 0.72) !important;
+          box-shadow: 0 0 18px rgba(214, 177, 94, 0.14);
         }
 
         .kl-dashboard-shell table thead th {
-          background: rgba(50, 125, 190, 0.10);
-          color: #a9c9e6 !important;
+          background: rgba(214, 177, 94, 0.10);
+          color: #e8d39b !important;
         }
 
         .mb-quick-nav {
           display:flex; gap:8px; flex-wrap:wrap; margin:-7px 0 16px;
         }
         .mb-quick-nav a {
-          color:#9dbbd7; text-decoration:none; font-size:10px; font-weight:800;
+          color:#d8bd7d; text-decoration:none; font-size:10px; font-weight:800;
           letter-spacing:1px; padding:8px 12px; border-radius:999px;
-          border:1px solid rgba(90,190,255,.18); background:rgba(10,25,46,.58);
+          border:1px solid rgba(214,177,94,.22); background:rgba(10,25,46,.58);
           transition:all .16s ease;
         }
-        .mb-quick-nav a:hover { color:#e7f8ff; border-color:rgba(72,205,255,.55); background:rgba(32,115,175,.18); }
+        .mb-quick-nav a:hover { color:#e7f8ff; border-color:rgba(72,205,255,.55); background:rgba(214,177,94,.14); }
         .mb-chart-panel {
           margin:0 0 18px; padding:15px; border-radius:18px;
-          border:1px solid rgba(75,180,255,.24);
-          background:linear-gradient(145deg,rgba(13,29,53,.88),rgba(7,14,29,.90));
+          border:1px solid rgba(214,177,94,.24);
+          background:linear-gradient(145deg,rgba(28,22,10,.88),rgba(8,7,5,.94));
           box-shadow:0 16px 42px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.045);
           backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
         }
         .mb-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; }
-        .mb-eyebrow { color:#69cfff; font-size:9px; font-weight:900; letter-spacing:1.8px; }
-        .mb-section-heading h2 { margin:5px 0 0; color:#eef8ff; font-size:17px; letter-spacing:.3px; }
-        .mb-section-heading h2 span { color:#7c9fbd; font-size:10px; letter-spacing:1.3px; margin-left:5px; }
+        .mb-eyebrow { color:#d6b15e; font-size:9px; font-weight:900; letter-spacing:1.8px; }
+        .mb-section-heading h2 { margin:5px 0 0; color:#fff4d5; font-size:17px; letter-spacing:.3px; }
+        .mb-section-heading h2 span { color:#b69b5e; font-size:10px; letter-spacing:1.3px; margin-left:5px; }
         .mb-live-pill { display:inline-flex; align-items:center; gap:7px; color:#83e8c2; font-size:9px; font-weight:900; letter-spacing:1.2px; padding:7px 10px; border:1px solid rgba(76,220,173,.22); border-radius:999px; background:rgba(30,180,130,.08); }
         .mb-live-pill i { width:6px; height:6px; border-radius:50%; background:#54e2b0; box-shadow:0 0 10px #54e2b0; }
         .mb-signal-panel, .mb-performance-panel, .mb-history-panel {
-          border-color:rgba(87,171,231,.20) !important;
-          background:linear-gradient(150deg,rgba(13,27,49,.91),rgba(8,15,29,.94)) !important;
+          border-color:rgba(214,177,94,.24) !important;
+          background:linear-gradient(150deg,rgba(25,20,10,.93),rgba(7,6,4,.96)) !important;
         }
         .mb-signal-panel { position:relative; overflow:hidden; }
         .mb-signal-panel:before, .mb-performance-panel:before, .mb-history-panel:before {
           content:""; display:block; height:1px; position:absolute; top:0; left:7%; right:7%;
-          background:linear-gradient(90deg,transparent,rgba(83,199,255,.55),transparent);
+          background:linear-gradient(90deg,transparent,rgba(241,213,138,.68),transparent);
         }
         .mb-performance-panel, .mb-history-panel { position:relative; overflow:hidden; }
         .mb-chart-panel > div:last-child { max-width:100%; }
