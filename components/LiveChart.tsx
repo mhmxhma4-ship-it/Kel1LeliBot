@@ -170,7 +170,7 @@ export default function LiveChart({
           <div className="mt-1 text-sm text-gray-400">
             {currentPrice !== null
               ? `$${formatPrice(currentPrice)}`
-              : "Duke ngarkuar cmimin..."}
+              : "—"}
           </div>
         </div>
 
@@ -216,7 +216,7 @@ export default function LiveChart({
 
       {loading && candles.length === 0 ? (
         <div className="flex h-80 items-center justify-center text-sm text-gray-400">
-          Duke ngarkuar grafikun...
+          —
         </div>
       ) : error && candles.length === 0 ? (
         <div className="p-8 text-center text-sm text-red-400">
