@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getKeliAccessId, hasValidKeliAccess } from "@/lib/mt5-auth";
 import { getMT5Connection } from "@/lib/mt5-connections";
 import { getMetaRpcSnapshot, metaRpc, normalizePositions } from "@/lib/metarpc";
+import { estimateStopLossRiskUsd, getContractSize, getRiskBudgetUsd, money } from "@/lib/mt5-risk";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -191,10 +192,11 @@ export async function POST(request: NextRequest) {
       return fail("MT5 nuk eshte i lidhur ose tregtimi nuk lejohet ne terminal.", 409);
     }
 
+    // Both standard and Micro engines share a single bot-position limit.
     const existing = snapshot.positions.find((p: any) =>
       isGold(p.symbol) &&
-      Number(p.magic ?? 0) === MICRO_MAGIC &&
-      String(p.comment ?? "").toUpperCase().startsWith(MICRO_COMMENT)
+      (String(p.comment ?? "").toUpperCase().startsWith("KELILELIBOT") ||
+       [7312026, MICRO_MAGIC].includes(Number(p.magic ?? 0)))
     );
     if (existing) {
       return NextResponse.json({
@@ -260,7 +262,7 @@ export async function POST(request: NextRequest) {
     }
     if (!Number.isFinite(tickAge) || tickAge < -5000 || tickAge > 10_000) return fail("Tick-u MT5 eshte i vjeter. Hyrja u ndal.", 503);
     const spread = ask - bid;
-    const maxSpread = Math.max(setup.atr * 0.25, point * 30);
+    const maxSpread = Math.max(point * 5, Math.min(setup.atr * 0.25, 0.15));
     if (!Number.isFinite(setup.atr) || setup.atr <= 0 || spread <= 0 || spread > maxSpread) {
       return fail("Spread Protection bllokoi hyrjen Micro; prit spread me te ulet.", 409);
     }
@@ -275,6 +277,22 @@ export async function POST(request: NextRequest) {
     const tp = round(entry + direction * tpDistance);
     if (setup.signal === "BUY" && !(sl < bid - minDistance && tp > ask + minDistance)) return fail("BUY Micro: SL/TP nuk kalojne kufirin e brokerit.", 409);
     if (setup.signal === "SELL" && !(sl > ask + minDistance && tp < bid - minDistance)) return fail("SELL Micro: SL/TP nuk kalojne kufirin e brokerit.", 409);
+
+    // SAFE MODE: require live contract size and account equity; never infer tick-value units.
+    const contractSize = getContractSize(info);
+    const riskBudget = getRiskBudgetUsd(snapshot.account.equity, 1);
+    const estimatedRisk = contractSize === null ? null : estimateStopLossRiskUsd({
+      entry, stopLoss: sl, volume, contractSize,
+    });
+    if (String(snapshot.account.currency || "").toUpperCase() !== "USD") {
+      return fail("SAFE MODE: llogaritja e riskut kerkon llogari ne USD; hyrja Micro u ndal.", 409);
+    }
+    if (contractSize === null || riskBudget === null || estimatedRisk === null) {
+      return fail("SAFE MODE: mungon Contract Size ose Equity valide nga MT5. Hyrja Micro u ndal.", 409);
+    }
+    if (estimatedRisk > riskBudget) {
+      return fail(`SAFE MODE: rreziku Micro ${money(estimatedRisk)} tejkalon limitin 1% (${money(riskBudget)}). Hyrja u refuzua.`, 409);
+    }
 
     const claimed = await claim(setup.signal, setup.candleAt, accessId);
     if (!claimed) return NextResponse.json({ success: true, enabled: true, placed: false, duplicate: true, signal: setup.signal, message: "Ky qiri M1 eshte kontrolluar me pare; pritet qiriu tjeter." });
