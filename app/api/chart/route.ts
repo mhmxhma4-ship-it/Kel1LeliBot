@@ -34,16 +34,33 @@ function hasValidSession(request: NextRequest): boolean {
   }
 }
 
-function findGoldSymbol(raw: any): string | null {
-  const values = raw?.symbols ?? raw?.Symbols ?? raw?.data?.symbols ?? raw?.data?.Symbols ?? [];
-  if (!Array.isArray(values)) return null;
-  const symbols = values.map((value: any) => String(
-    typeof value === "string" ? value : value?.name ?? value?.symbol ?? value?.symbolName ?? ""
-  ).trim()).filter(Boolean);
-  return symbols.find((name: string) => name.toUpperCase() === "XAUUSD") ??
-    symbols.find((name: string) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(name)) ??
-    symbols.find((name: string) => name.toUpperCase() === "GOLD") ??
-    symbols.find((name: string) => /^GOLD(?:[._-].*|[A-Z0-9]*)$/i.test(name)) ?? null;
+function collectRows(value: any, depth = 0): any[] {
+  if (depth > 5 || value == null) return [];
+  if (Array.isArray(value)) {
+    if (value.some((item) => item && typeof item === "object" &&
+      ["name", "symbol", "symbolName"].some((key) => typeof item[key] === "string"))) return value;
+    return value.flatMap((item) => collectRows(item, depth + 1));
+  }
+  if (typeof value !== "object") return [];
+  for (const key of ["symbolInfos", "symbolInfosList", "symbols", "items", "results", "data"]) {
+    if (value[key] != null) {
+      const rows = collectRows(value[key], depth + 1);
+      if (rows.length) return rows;
+    }
+  }
+  return [];
+}
+
+function symbolName(item: any): string {
+  return String(item?.name ?? item?.symbolName ?? item?.symbol ?? item?.Name ?? "").trim();
+}
+
+function findGold(rows: any[]): any | null {
+  const valid = rows.filter((item) => symbolName(item) && item.exist !== false);
+  return valid.find((item) => symbolName(item).toUpperCase() === "XAUUSD") ??
+    valid.find((item) => /^XAUUSD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolName(item))) ??
+    valid.find((item) => symbolName(item).toUpperCase() === "GOLD") ??
+    valid.find((item) => /^GOLD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolName(item))) ?? null;
 }
 
 export async function GET(request: NextRequest) {
@@ -61,10 +78,27 @@ export async function GET(request: NextRequest) {
     const requestedInterval = request.nextUrl.searchParams.get("interval") || "5min";
     const timeframe = TIMEFRAMES[requestedInterval] ?? TIMEFRAMES["5min"];
 
-    const symbolList = await metaRpc("/SymbolList", {}, connection.terminal_id);
-    const symbol = findGoldSymbol(symbolList);
-    if (!symbol) throw new Error("MT5 nuk gjeti simbolin XAUUSD/GOLD ne llogarine tende.");
+    // Use the same MetaRPC symbol discovery as the working live-price endpoint.
+    const rows: any[] = [];
+    for (const candidate of ["XAUUSD", "XAUUSD.s", "GOLD"]) {
+      try {
+        const data = await metaRpc("/SymbolParamsMany", { symbolName: candidate }, connection.terminal_id);
+        rows.push(...collectRows(data));
+        if (findGold(rows)) break;
+      } catch {
+        // Try the broker's other common gold symbol names.
+      }
+    }
 
+    let info = findGold(rows);
+    if (!info) {
+      const inventory = await metaRpc("/SymbolParamsMany", {}, connection.terminal_id);
+      rows.push(...collectRows(inventory));
+      info = findGold(rows);
+    }
+    if (!info) throw new Error("MT5 nuk gjeti simbolin XAUUSD/GOLD ne llogarine tende.");
+
+    const symbol = symbolName(info);
     const selected = await metaRpc("/SymbolSelect", { symbol, select: true }, connection.terminal_id);
     if (selected?.success === false) throw new Error(`MT5 nuk arriti te aktivizoje ${symbol}.`);
 
