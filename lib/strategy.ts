@@ -567,15 +567,6 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const earlySellEntry = touchedSellZone && liveSellBreak && sellM1Votes >= 2 && sellNotChasing;
   const buyPullback = touchedBuyZone && (buyM5Reaction || earlyBuyEntry);
   const sellPullback = touchedSellZone && (sellM5Reaction || earlySellEntry);
-  const directionalM1Votes = Math.max(buyM1Votes, sellM1Votes);
-  const momentumScore = Math.max(0, Math.min(100,
-    directionalM1Votes * 22 +
-    (liveBuyBreak || liveSellBreak ? 18 : 0) +
-    (relativeVolume !== null && relativeVolume >= 1.2 ? 12 : 0) +
-    (Math.abs(rsi1! - 50) >= 8 ? 10 : 0) +
-    (h1Bull || h1Bear ? 8 : 0) +
-    (m15Bull || m15Bear ? 8 : 0)
-  ));
   const buyAllowed = !(h1Bear && m15Bear);
 
   // Smart Money Concepts: use only confirmed, closed M5 candles.
@@ -623,6 +614,15 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const volumePressure = !directionalVolumes.length ? "UNAVAILABLE" as const
     : buyVolume > sellVolume * 1.15 ? "BUYERS" as const
     : sellVolume > buyVolume * 1.15 ? "SELLERS" as const : "BALANCED" as const;
+  const directionalM1Votes = Math.max(buyM1Votes, sellM1Votes);
+  const momentumScore = Math.max(0, Math.min(100,
+    directionalM1Votes * 22 +
+    (liveBuyBreak || liveSellBreak ? 18 : 0) +
+    (relativeVolume !== null && relativeVolume >= 1.2 ? 12 : 0) +
+    (Math.abs(rsi1! - 50) >= 8 ? 10 : 0) +
+    (h1Bull || h1Bear ? 8 : 0) +
+    (m15Bull || m15Bear ? 8 : 0)
+  ));
   const marketContext = {
     structure: smc.structure,
     recentBullishSweep, recentBearishSweep, recentBullishBreak, recentBearishBreak,
