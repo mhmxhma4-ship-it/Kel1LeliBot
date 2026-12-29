@@ -932,6 +932,7 @@ export default function Home() {
   const [languageReady, setLanguageReady] = useState(false);
   const [selectedZone, setSelectedZone] = useState("Europe/Athens");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activePage, setActivePage] = useState<"signal" | "performance" | "history" | "mt5">("signal");
   const [pushState, setPushState] = useState<"unsupported" | "off" | "on" | "loading" | "error">("off");
   const [pushMessage, setPushMessage] = useState("");
 
@@ -2130,32 +2131,32 @@ export default function Home() {
           </div>
         )}
 
-        <nav className="mb-quick-nav mb-sticky-nav" aria-label="Dashboard navigation">
-          <a href="#live-signal">SIGNAL</a>
-          <a href="#performance">PERFORMANCE</a>
-          <a href="#trade-history">HISTORY</a>
-          <a href="#mt5-autoclose">MT5 AUTO TRADING</a>
+        <nav className="mb-quick-nav mb-sticky-nav" aria-label="Dashboard pages">
+          <button type="button" className={activePage === "signal" ? "active" : ""} onClick={() => setActivePage("signal")}>SIGNAL</button>
+          <button type="button" className={activePage === "performance" ? "active" : ""} onClick={() => setActivePage("performance")}>PERFORMANCE</button>
+          <button type="button" className={activePage === "history" ? "active" : ""} onClick={() => setActivePage("history")}>HISTORY</button>
+          <button type="button" className={activePage === "mt5" ? "active" : ""} onClick={() => setActivePage("mt5")}>MT5 AUTO TRADING</button>
         </nav>
-        <nav className="mb-bottom-nav" aria-label="Mobile dashboard navigation">
-          <a href="#live-signal" aria-label="Signal">
+        <nav className="mb-bottom-nav" aria-label="Mobile dashboard pages">
+          <button type="button" className={activePage === "signal" ? "active" : ""} onClick={() => setActivePage("signal")} aria-label="Signal">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M15 7h5v5" /></svg>
             <span>Signal</span>
-          </a>
-          <a href="#performance" aria-label="Performance">
+          </button>
+          <button type="button" className={activePage === "performance" ? "active" : ""} onClick={() => setActivePage("performance")} aria-label="Performance">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-5 3 2 6-7" /></svg>
             <span>Performance</span>
-          </a>
-          <a href="#trade-history" aria-label="History">
+          </button>
+          <button type="button" className={activePage === "history" ? "active" : ""} onClick={() => setActivePage("history")} aria-label="History">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5m4-2v6l4 2" /></svg>
             <span>History</span>
-          </a>
-          <a href="#mt5-autoclose" aria-label="MT5 Auto Trading">
+          </button>
+          <button type="button" className={activePage === "mt5" ? "active" : ""} onClick={() => setActivePage("mt5")} aria-label="MT5 Auto Trading">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" /></svg>
             <span>MT5 Trade</span>
-          </a>
+          </button>
         </nav>
 
-        <MT5AutoClose signal={signal} />
+        {activePage === "mt5" && <MT5AutoClose signal={signal} />}
 
         {menuOpen && (
           <section
@@ -2412,6 +2413,7 @@ export default function Home() {
           </span>
         </div>
 
+        {activePage === "signal" && (
         <section id="live-signal" className="mb-signal-panel" style={{ ...panel, marginBottom: 20 }}>
           <div
             style={{
@@ -2624,6 +2626,9 @@ export default function Home() {
           </div>
         </section>
 
+        )}
+
+        {activePage === "performance" && (
         <section id="performance" className="mb-performance-panel" style={{ ...panel, marginBottom: 20 }}>
           <div
             style={{
@@ -2766,6 +2771,9 @@ export default function Home() {
           </div>
         </section>
 
+        )}
+
+        {activePage === "history" && (
         <section id="trade-history" className="mb-history-panel" style={panel}>
           <div
             style={{
@@ -2934,6 +2942,8 @@ export default function Home() {
           </div>
         </section>
 
+        )}
+
         <footer
           style={{
             textAlign: "center",
@@ -3025,6 +3035,18 @@ export default function Home() {
           display:flex; gap:8px; flex-wrap:wrap; margin:-7px 0 16px;
         }
         .mb-bottom-nav { display:none; }
+        .mb-bottom-nav button {
+          min-width:0; flex:1 1 0; display:flex; flex-direction:column; align-items:center;
+          justify-content:center; gap:7px; padding:11px 3px 9px; border:0; border-radius:20px;
+          color:#d9ffea; background:transparent; text-decoration:none; font-size:10px; font-weight:750;
+          letter-spacing:.2px; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent;
+        }
+        .mb-bottom-nav button.active {
+          color:#39ff88; background:rgba(57,255,136,.13); box-shadow:inset 0 0 0 1px rgba(57,255,136,.2), 0 0 16px rgba(57,255,136,.08);
+        }
+        .mb-bottom-nav button:active, .mb-bottom-nav button:focus-visible {
+          color:#39ff88; background:rgba(57,255,136,.12); outline:none;
+        }
         .mb-bottom-nav a {
           min-width:0; flex:1 1 0; display:flex; flex-direction:column; align-items:center;
           justify-content:center; gap:7px; padding:11px 3px 9px; border-radius:20px;
