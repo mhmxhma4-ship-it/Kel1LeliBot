@@ -170,6 +170,10 @@ export async function POST(request: NextRequest) {
     if (!snapshot.account.terminalConnected || !snapshot.account.tradeAllowed) {
       return fail("MT5 nuk eshte i lidhur ose tregtimi nuk lejohet ne terminal.", 409);
     }
+    const accountTradeMode = String(snapshot.account.tradeMode ?? "").toUpperCase();
+    if (!accountTradeMode.includes("DEMO")) {
+      return fail("MADARA GOLD ELITE eshte DEMO-ONLY: MT5 nuk konfirmoi qarte nje llogari DEMO. Asnje urdher nuk u dergua.", 409);
+    }
 
     // Reversal protection: close only this bot's ordinary XAUUSD position
     // when a fresh, validated signal confirms the opposite direction.
