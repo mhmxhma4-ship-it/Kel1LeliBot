@@ -326,8 +326,11 @@ export async function POST(request: NextRequest) {
     const riskDistance = Math.max(atrInput * 1.5, minDistance + point);
     const entryPrice = signal === "BUY" ? ask : bid;
     const direction = signal === "BUY" ? 1 : -1;
+    // Dynamic target: weaker setups take a nearer objective; only very strong
+    // momentum setups are allowed to aim for an extended target.
+    const rewardMultiple = confidence >= 88 ? 2.5 : confidence >= 78 ? 2 : 1.5;
     const stopLoss = roundToDigits(entryPrice - direction * riskDistance, digits);
-    const takeProfit = roundToDigits(entryPrice + direction * riskDistance * 2, digits);
+    const takeProfit = roundToDigits(entryPrice + direction * riskDistance * rewardMultiple, digits);
 
     if (signal === "BUY" && !(stopLoss < bid - minDistance && takeProfit > ask + minDistance)) {
       return fail("BUY u bllokua: SL/TP nuk kalojne distancen minimale te brokerit.", 409);
@@ -385,7 +388,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       placed: true,
-      message: `${signal} XAUUSD u hap ne llogarine MT5 me ${volume} lot. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
+      message: `${signal} XAUUSD u hap ne llogarine MT5 me ${volume} lot. TP dinamik ${rewardMultiple}R. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
       ticket: result?.order ?? null,
       deal: result?.deal ?? null,
       volume: Number(result?.volume ?? volume),
