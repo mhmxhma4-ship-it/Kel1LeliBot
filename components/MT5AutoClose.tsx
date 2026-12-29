@@ -480,15 +480,15 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         </label>
       </div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
+      <style>{`@keyframes mt5RefreshGlow { 0%, 100% { box-shadow: 0 0 0 1px rgba(57,255,136,.18), 0 0 5px rgba(57,255,136,.18); } 50% { box-shadow: 0 0 0 1px rgba(57,255,136,.55), 0 0 16px rgba(57,255,136,.48); } } .mt5-refresh-pulse { animation: mt5RefreshGlow 1.8s ease-in-out infinite; } .mt5-refresh-pulse:disabled { animation: none; opacity: .65; } @media (prefers-reduced-motion: reduce) { .mt5-refresh-pulse { animation: none; } }`}</style>\n      <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
         <button type="button" onClick={saveSettings} disabled={!settingsLoaded} style={{ ...action, background: settingsSaved ? "rgba(57,255,136,.18)" : "#030906", borderColor: settingsSaved ? "#42e6a4" : "rgba(57,255,136,.55)", color: "#b7ffd5" }}>
           {settingsSaved ? "SAVED ✓" : "SAVE SETTINGS"}
         </button>
-        <button type="button" onClick={() => void connect()} disabled={connectionBusy} style={{ ...action, background: "#030906", borderColor: "rgba(57,255,136,.55)", color: "#b7ffd5", opacity: 1, boxShadow: "none" }}>{busy ? "REFRESHING..." : "CONNECT / REFRESH MT5"}</button>
-        <button type="button" onClick={() => void toggleAutoClose()} disabled={connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "linear-gradient(145deg, #30240d, #090909)" : "#030906", borderColor: enabled ? "#b7ffd5" : "rgba(57,255,136,.55)", color: "#b7ffd5", boxShadow: enabled ? "0 0 0 1px rgba(57,255,136,.18), 0 0 14px rgba(57,255,136,.12)" : "none" }}>
+        <button type="button" className="mt5-refresh-pulse" onClick={() => void connect()} disabled={connectionBusy} style={{ ...action, background: "#03140a", borderColor: "#39ff88", color: "#d6ffe5", opacity: 1, boxShadow: "0 0 0 1px rgba(57,255,136,.18)" }}>{busy ? "REFRESHING..." : "CONNECT / REFRESH MT5"}</button>
+        <button type="button" onClick={() => void toggleAutoClose()} disabled={connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "linear-gradient(145deg, #39ff88, #087b3b)" : "#030906", borderColor: enabled ? "#8dffb8" : "rgba(57,255,136,.55)", color: enabled ? "#001b0b" : "#b7ffd5", boxShadow: enabled ? "0 0 0 1px rgba(57,255,136,.35), 0 0 18px rgba(57,255,136,.28)" : "none" }}>
           {enabled ? "STOP AUTO CLOSE" : "START AUTO CLOSE"}
         </button>
-        <button type="button" onClick={() => void toggleAutoTrading()} disabled={connectionBusy} style={{ ...action, background: autoTrading ? "linear-gradient(145deg, #30240d, #090909)" : "#030906", borderColor: autoTrading ? "#b7ffd5" : "rgba(57,255,136,.55)", color: "#b7ffd5", boxShadow: autoTrading ? "0 0 0 1px rgba(57,255,136,.18), 0 0 14px rgba(57,255,136,.12)" : "none" }}>
+        <button type="button" onClick={() => void toggleAutoTrading()} disabled={connectionBusy} style={{ ...action, background: autoTrading ? "linear-gradient(145deg, #39ff88, #087b3b)" : "#030906", borderColor: autoTrading ? "#8dffb8" : "rgba(57,255,136,.55)", color: autoTrading ? "#001b0b" : "#b7ffd5", boxShadow: autoTrading ? "0 0 0 1px rgba(57,255,136,.35), 0 0 18px rgba(57,255,136,.28)" : "none" }}>
           {autoTrading ? "STOP AUTO TRADING" : "START AUTO TRADING"}
         </button>
       </div>
