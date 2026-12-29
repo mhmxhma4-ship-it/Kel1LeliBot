@@ -328,7 +328,7 @@ export async function POST(request: NextRequest) {
     const direction = signal === "BUY" ? 1 : -1;
     // Dynamic target: weaker setups take a nearer objective; only very strong
     // momentum setups are allowed to aim for an extended target.
-    const rewardMultiple = confidence >= 88 ? 2.5 : confidence >= 78 ? 2 : 1.5;
+    const rewardMultiple = 3;
     const stopLoss = roundToDigits(entryPrice - direction * riskDistance, digits);
     const takeProfit = roundToDigits(entryPrice + direction * riskDistance * rewardMultiple, digits);
 
@@ -388,7 +388,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       placed: true,
-      message: `${signal} XAUUSD u hap ne llogarine MT5 me ${volume} lot. TP dinamik ${rewardMultiple}R. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
+      message: `${signal} XAUUSD u hap ne llogarine MT5 me ${volume} lot. TP ${rewardMultiple}R (risk/reward 1:3). Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
       ticket: result?.order ?? null,
       deal: result?.deal ?? null,
       volume: Number(result?.volume ?? volume),
