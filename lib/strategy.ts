@@ -26,6 +26,7 @@ export type StrategyResult = {
   rsi: number | null;
   ema9: number | null;
   ema21: number | null;
+  ema50: number | null;
   ema200: number | null;
   atr: number | null;
   reason: string;
@@ -263,9 +264,9 @@ export function parseCandles(values: unknown): Candle[] {
 }
 
 export function analyzeCandles(candles: Candle[]): StrategyResult {
-  if (candles.length < 220) {
+  if (candles.length < 50) {
     throw new Error(
-      `Nuk ka mjaft qirinj per strategjine. U moren ${candles.length}; duhen te pakten 220.`
+      `Nuk ka mjaft qirinj per strategjine. U moren ${candles.length}; duhen te pakten 50.`
     );
   }
 
@@ -319,7 +320,7 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
   }
 
   function signalAt(index: number): TradeSignal {
-    if (!Number.isInteger(index) || index < 205 || index >= candles.length) {
+    if (!Number.isInteger(index) || index < 49 || index >= candles.length) {
       return "WAIT";
     }
 
@@ -441,6 +442,7 @@ export function analyzeCandles(candles: Candle[]): StrategyResult {
     rsi: roundIndicator(rsi),
     ema9: roundIndicator(ema9),
     ema21: roundIndicator(ema21),
+    ema50: roundIndicator(ema50Series[lastIndex]),
     ema200: roundIndicator(ema200),
     atr: roundIndicator(atr),
     reason:
@@ -458,8 +460,8 @@ export type HybridStrategyInput = { M1: Candle[]; M5: Candle[]; M15: Candle[]; H
 /** Pullback-first strategy: H1/M15 are soft context filters, not mandatory alignment gates. */
 export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResult {
   for (const frame of ["M1", "M5", "M15", "H1"] as const) {
-    if (!Array.isArray(input[frame]) || input[frame].length < 220) {
-      throw new Error(`${frame}: Nevojiten 220 qirinj te mbyllur; u moren ${input[frame]?.length ?? 0}.`);
+    if (!Array.isArray(input[frame]) || input[frame].length < 50) {
+      throw new Error(`${frame}: Nevojiten te pakten 50 qirinj te mbyllur; u moren ${input[frame]?.length ?? 0}.`);
     }
   }
 
@@ -476,27 +478,28 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   };
 
   const m1 = input.M1, m5 = input.M5, m15 = input.M15, h1 = input.H1, h4 = input.H4 ?? [];
-  const a1 = ind(m1), a5 = ind(m5), a15 = ind(m15), ah = ind(h1), a4 = h4.length >= 220 ? ind(h4) : null;
+  const a1 = ind(m1), a5 = ind(m5), a15 = ind(m15), ah = ind(h1), a4 = h4.length >= 50 ? ind(h4) : null;
   const n1 = m1.length - 1, n5 = m5.length - 1, n15 = m15.length - 1, nh = h1.length - 1;
   const c1 = m1[n1], prev1 = m1[n1 - 1];
   const c5 = m5[n5], prev5 = m5[n5 - 1];
   const c15 = m15[n15], ch = h1[nh];
 
-  const h9 = ah.e9[nh], h21 = ah.e21[nh], h200 = ah.e200[nh];
+  const h9 = ah.e9[nh], h21 = ah.e21[nh], hLong = ah.e200[nh] ?? ah.e50[nh];
   const p9 = a15.e9[n15], p21 = a15.e21[n15], p50 = a15.e50[n15];
   const m9 = a5.e9[n5], m21 = a5.e21[n5], atr = a5.atr[n5];
   const s9 = a1.e9[n1], s21 = a1.e21[n1], rsi1 = a1.rsi[n1], prevRsi1 = a1.rsi[n1 - 1];
 
-  if ([h9, h21, h200, p9, p21, p50, m9, m21, atr, s9, s21, rsi1, prevRsi1]
+  if ([h9, h21, hLong, p9, p21, p50, m9, m21, atr, s9, s21, rsi1, prevRsi1]
     .some((v) => v == null || !Number.isFinite(v)) || !atr || atr <= 0) {
     throw new Error("Indikatoret MT5 nuk jane te plote.");
   }
 
-  const h1Bull = ch.close > h200! && h9! > h21!;
-  const h1Bear = ch.close < h200! && h9! < h21!;
+  const h1Bull = ch.close > hLong! && h9! > h21!;
+  const h1Bear = ch.close < hLong! && h9! < h21!;
   const h4Index = h4.length - 1;
-  const h4Bull = !!(a4 && h4[h4Index].close > a4.e200[h4Index]! && a4.e9[h4Index]! > a4.e21[h4Index]!);
-  const h4Bear = !!(a4 && h4[h4Index].close < a4.e200[h4Index]! && a4.e9[h4Index]! < a4.e21[h4Index]!);
+  const h4Long = a4 ? (a4.e200[h4Index] ?? a4.e50[h4Index]) : null;
+  const h4Bull = !!(a4 && h4Long !== null && h4[h4Index].close > h4Long && a4.e9[h4Index]! > a4.e21[h4Index]!);
+  const h4Bear = !!(a4 && h4Long !== null && h4[h4Index].close < h4Long && a4.e9[h4Index]! < a4.e21[h4Index]!);
   const h4Trend = h4Bull ? "BULLISH" as const : h4Bear ? "BEARISH" as const : "NEUTRAL" as const;
   const m15BullVotes = [c15.close > p50!, p9! > p21!, c15.close > p21!].filter(Boolean).length;
   const m15BearVotes = [c15.close < p50!, p9! < p21!, c15.close < p21!].filter(Boolean).length;
