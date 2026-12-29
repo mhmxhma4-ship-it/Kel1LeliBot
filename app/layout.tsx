@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "KeliLeliBot",
+  title: "MADARA XAUUSD",
   description: "Gold Trading Signals Dashboard",
   icons: {
     icon: [{ url: "/icon.jpg", type: "image/jpeg" }],
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "KeliLeliBot",
+    title: "MADARA XAUUSD",
     statusBarStyle: "black-translucent",
   },
 };
