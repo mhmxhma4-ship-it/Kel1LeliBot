@@ -125,7 +125,7 @@ export async function GET(request: NextRequest) {
     const smcCandles = toSMCCandles(m5Candles);
     const smc = analyzeSMC(smcCandles);
 
-    const warnings = [...fetchErrors];
+    const warnings: string[] = [];
 
     const rawLatestCandleAt = m5Candles[m5Candles.length - 1].datetime;
     // Normalize provider timestamps without an offset to explicit UTC ISO.
