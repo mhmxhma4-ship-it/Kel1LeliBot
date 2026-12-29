@@ -1082,7 +1082,7 @@ export default function Home() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
       await refreshQuote();
-      if (active) timer = setTimeout(poll, 2000);
+      if (active) timer = setTimeout(poll, 1000);
     };
     void poll();
     return () => {
@@ -2437,17 +2437,6 @@ export default function Home() {
               )}
             </div>
 
-            <button
-              onClick={() => void refreshSignal()}
-              disabled={signalLoading}
-              style={{
-                ...buttonStyle,
-                opacity: signalLoading ? 0.6 : 1,
-                cursor: signalLoading ? "wait" : "pointer",
-              }}
-            >
-              {signalLoading ? t("loading") : t("refreshSignal")}
-            </button>
           </div>
 
           {signalError && (
