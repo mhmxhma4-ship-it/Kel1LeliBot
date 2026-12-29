@@ -199,7 +199,7 @@ export default function GoldChart() {
 
     timer = setInterval(() => {
       void loadCandles();
-    }, 60000);
+    }, 500);
 
     return () => {
       cancelled = true;
