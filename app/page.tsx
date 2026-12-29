@@ -2136,6 +2136,24 @@ export default function Home() {
           <a href="#trade-history">HISTORY</a>
           <a href="#mt5-autoclose">MT5 AUTO TRADING</a>
         </nav>
+        <nav className="mb-bottom-nav" aria-label="Mobile dashboard navigation">
+          <a href="#live-signal" aria-label="Signal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M15 7h5v5" /></svg>
+            <span>Signal</span>
+          </a>
+          <a href="#performance" aria-label="Performance">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-5 3 2 6-7" /></svg>
+            <span>Performance</span>
+          </a>
+          <a href="#trade-history" aria-label="History">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5m4-2v6l4 2" /></svg>
+            <span>History</span>
+          </a>
+          <a href="#mt5-autoclose" aria-label="MT5 Auto Trading">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" /></svg>
+            <span>MT5 Trade</span>
+          </a>
+        </nav>
 
         <MT5AutoClose signal={signal} />
 
@@ -3006,6 +3024,20 @@ export default function Home() {
         .mb-quick-nav {
           display:flex; gap:8px; flex-wrap:wrap; margin:-7px 0 16px;
         }
+        .mb-bottom-nav { display:none; }
+        .mb-bottom-nav a {
+          min-width:0; flex:1 1 0; display:flex; flex-direction:column; align-items:center;
+          justify-content:center; gap:7px; padding:11px 3px 9px; border-radius:20px;
+          color:#d9ffea; text-decoration:none; font-size:10px; font-weight:750;
+          letter-spacing:.2px; text-align:center; -webkit-tap-highlight-color:transparent;
+        }
+        .mb-bottom-nav a:active, .mb-bottom-nav a:focus-visible {
+          color:#39ff88; background:rgba(57,255,136,.12); outline:none;
+        }
+        .mb-bottom-nav svg {
+          width:27px; height:27px; fill:none; stroke:currentColor; stroke-width:2;
+          stroke-linecap:round; stroke-linejoin:round;
+        }
         .mb-quick-nav a {
           color:#8dffb7; text-decoration:none; font-size:10px; font-weight:800;
           letter-spacing:1px; padding:8px 12px; border-radius:999px;
@@ -3042,9 +3074,18 @@ export default function Home() {
           .kl-dashboard-shell { width: 100%; }
           .kl-dashboard-shell > header { margin-bottom: 14px !important; }
           .kl-dashboard-shell section { border-radius: 14px !important; }
-          .mb-quick-nav { overflow-x:auto; flex-wrap:nowrap; padding-bottom:3px; scrollbar-width:none; }
-          .mb-quick-nav::-webkit-scrollbar { display:none; }
-          .mb-quick-nav a { flex:0 0 auto; font-size:9px; padding:8px 10px; }
+          .mb-quick-nav { display:none; }
+          .mb-bottom-nav {
+            display:flex; position:fixed; z-index:9999; left:50%; bottom:max(10px, env(safe-area-inset-bottom));
+            transform:translateX(-50%); width:calc(100% - 28px); max-width:620px;
+            padding:7px 8px; border-radius:28px; gap:3px;
+            background:rgba(25,27,26,.94); border:1px solid rgba(220,255,235,.16);
+            box-shadow:0 12px 40px rgba(0,0,0,.58), inset 0 1px 0 rgba(255,255,255,.09);
+            backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+          }
+          .mb-bottom-nav a { font-size:9px; }
+          .mb-bottom-nav a:focus-visible { background:rgba(57,255,136,.15); color:#39ff88; }
+          .kl-dashboard-shell { padding-bottom:105px !important; }
           .mb-chart-panel { padding:10px; margin-bottom:13px; }
           .mb-section-heading h2 { font-size:15px; }
           .mb-signal-panel, .mb-performance-panel, .mb-history-panel { padding:14px !important; }
