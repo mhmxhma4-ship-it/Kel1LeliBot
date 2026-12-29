@@ -347,7 +347,8 @@ const translations: Partial<Record<Lang, Record<string, string>>> = {
   },
   fr: {
     menu: "Menu", language: "Langue", timezone: "Fuseau horaire",
-    chooseLanguage: "Choisir la langue", chooseZone: "Choisir le fuseau horaire",    done: "Terminé", active: "Système actif",
+    chooseLanguage: "Choisir la langue", chooseZone: "Choisir le fuseau horaire",
+    done: "Terminé", active: "Système actif",
     auto: "Actualisation automatique toutes les 5 secondes",
     currentSignal: "Signal actuel", marketAnalysis: "Dernière analyse du marché",
     currentPrice: "PRIX ACTUEL", buySignal: "Signal d'achat",
@@ -696,7 +697,8 @@ const panel: React.CSSProperties = {
   minWidth: 0,
   boxShadow: "0 12px 34px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255,255,255,0.045)",
   backdropFilter: "blur(18px)",
-  WebkitBackdropFilter: "blur(18px)",};
+  WebkitBackdropFilter: "blur(18px)",
+};
 
 const label: React.CSSProperties = {
   color: C.muted,
@@ -1045,7 +1047,8 @@ export default function Home() {
     setSignalError("");
 
     try {
-      const response = await fetch("/api/signals", { cache: "no-store" });      const data = await response.json();
+      const response = await fetch("/api/signals", { cache: "no-store" });
+      const data = await response.json();
 
       if (!response.ok || data?.error) {
         throw new Error(data?.error || `HTTP ${response.status}`);
@@ -1395,7 +1398,8 @@ export default function Home() {
                 y1={y}
                 y2={y}
                 stroke="rgba(57,255,136,0.07)"
-                strokeWidth="1"              />
+                strokeWidth="1"
+              />
             ))}
 
             <path d={CHART_AREA_D} fill="url(#kl-area)" />
@@ -1744,6 +1748,7 @@ export default function Home() {
               radial-gradient(ellipse at 50% 38%, rgba(57, 255, 136, 0.16), transparent 55%),
               radial-gradient(ellipse at 85% 100%, rgba(57, 255, 136, 0.1), transparent 50%);
           }
+
           .kl-grid {
             position: absolute;
             inset: 0;
@@ -2093,7 +2098,8 @@ export default function Home() {
               height: 38,
               padding: 0,
               flexShrink: 0,
-              display: "flex",              flexDirection: "column",
+              display: "flex",
+              flexDirection: "column",
               justifyContent: "center",
               alignItems: "center",
               gap: menuOpen ? 0 : 4,
@@ -2443,3 +2449,815 @@ export default function Home() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                background: C.green,
+                boxShadow: `0 0 10px ${C.green}`,
+              }}
+            />
+
+            <span style={{ fontSize: 12, color: C.green, fontWeight: 700 }}>
+              {t("active")}
+            </span>
+          </div>
+
+          <span style={{ fontSize: 11, color: C.muted }}>
+            {t("auto")}
+          </span>
+        </div>
+
+        {activePage === "signal" && (
+        <>
+        <section id="live-signal" className="mb-signal-panel" style={{ ...panel, marginBottom: 20 }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              gap: 14,
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <div style={label}>XAU/USD · GOLD</div>
+
+              <h1
+                style={{
+                  fontSize: 22,
+                  fontWeight: 850,
+                  margin: "8px 0 5px",
+                  letterSpacing: -0.4,
+                }}
+              >
+                {t("currentSignal")}
+              </h1>
+
+              <div style={{ color: C.muted, fontSize: 12 }}>
+                {t("marketAnalysis")}
+              </div>
+            </div>
+
+            <div
+              style={{
+                textAlign: "right",
+                minWidth: 100,
+                marginInlineStart: "auto",
+              }}
+            >
+              <div style={label}>{t("currentPrice")}</div>
+
+              <div
+                style={{
+                  color: C.gold2,
+                  fontSize: 25,
+                  fontWeight: 850,
+                  marginTop: 6,
+                }}
+              >
+                {price !== undefined ? money(price) : "—"}
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              marginTop: 22,
+              border: `1px solid ${signalColor}35`,
+              background: `${signalColor}0c`,
+              borderRadius: 15,
+              padding: "21px 18px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 14,
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <div style={{ ...label, marginBottom: 8 }}>
+                {isBuy
+                  ? t("buySignal")
+                  : isSell
+                    ? t("sellSignal")
+                    : t("waiting")}
+              </div>
+
+              <div
+                style={{
+                  fontSize: 28,
+                  fontWeight: 900,
+                  letterSpacing: 1.4,
+                  color: signalColor,
+                }}
+              >
+                {signalLoading ? t("loading") : signalLabel}
+              </div>
+
+              {signal?.reason && (
+                <div
+                  style={{
+                    color: C.muted,
+                    fontSize: 12,
+                    marginTop: 10,
+                    maxWidth: 600,
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {String(signal.reason)}
+                </div>
+              )}
+            </div>
+
+          </div>
+
+          {signalError && (
+            <div
+              style={{
+                marginTop: 13,
+                color: C.red,
+                fontSize: 12,
+                overflowWrap: "anywhere",
+              }}
+            >
+              {t("errorSignal")}: {signalError}
+            </div>
+          )}
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))",
+              gap: 10,
+              marginTop: 16,
+            }}
+          >
+            {levelCards.map((item) => (
+              <div
+                key={item.title}
+                style={{
+                  border: "1px solid rgba(57,255,136,0.14)",
+                  background: C.panel2,
+                  borderRadius: 12,
+                  padding: 13,
+                  minWidth: 0,
+                }}
+              >
+                <div style={label}>{item.title}</div>
+
+                <div
+                  style={{
+                    color: item.value === "—" ? C.muted : item.color,
+                    fontSize: 17,
+                    fontWeight: 800,
+                    marginTop: 7,
+                    overflowWrap: "anywhere",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {item.value}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))",
+              gap: 10,
+              marginTop: 10,
+            }}
+          >
+            {[
+              { title: "RSI", value: rsi },
+              { title: "EMA 9", value: ema9 },
+              { title: "EMA 21", value: ema21 },
+              { title: "EMA 200", value: ema200 },
+            ].map((item) => (
+              <div
+                key={item.title}
+                style={{
+                  border: "1px solid rgba(57,255,136,0.14)",
+                  background: C.panel2,
+                  borderRadius: 12,
+                  padding: 13,
+                }}
+              >
+                <div style={label}>{item.title}</div>
+
+                <div
+                  style={{
+                    color: C.text,
+                    fontSize: 17,
+                    fontWeight: 800,
+                    marginTop: 7,
+                  }}
+                >
+                  {metricNumber(item.value)}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {(() => {
+            const rawSetupScore = Number(first(signal, "confidence", "setupScore", "setup_score") ?? 0);
+            const setupScore = Number.isFinite(rawSetupScore)
+              ? Math.max(0, Math.min(100, Math.round(rawSetupScore)))
+              : 0;
+            const scoreColor = isWait ? C.muted : setupScore >= 80 ? C.green : C.gold;
+            return (
+              <div
+                aria-label="Setup strength score"
+                style={{
+                  marginTop: 18,
+                  padding: "18px 16px",
+                  borderRadius: 14,
+                  border: "1px solid rgba(57,255,136,0.18)",
+                  background: "linear-gradient(145deg, rgba(5,24,16,0.92), rgba(2,12,9,0.96))",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <div style={{ color: C.green, fontSize: 12, letterSpacing: 3, fontWeight: 700 }}>
+                    SETUP STRENGTH
+                  </div>
+                  <div style={{ color: C.muted, fontSize: 10, letterSpacing: 2 }}>
+                    RULE SCORE
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginTop: 16 }}>
+                  <span style={{ color: scoreColor, fontSize: 48, lineHeight: 1, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>
+                    {setupScore}
+                  </span>
+                  <span style={{ color: C.gold2, fontSize: 22, fontWeight: 800 }}>%</span>
+                </div>
+                <div style={{ height: 9, borderRadius: 99, background: "rgba(57,255,136,0.10)", overflow: "hidden", marginTop: 18 }}>
+                  <div style={{ width: `${setupScore}%`, height: "100%", borderRadius: 99, background: scoreColor, boxShadow: isWait ? "none" : `0 0 14px ${scoreColor}70`, transition: "width 350ms ease" }} />
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 12, color: C.muted, fontSize: 11 }}>
+                  <span>{isWait ? "No setup aktiv" : setupScore >= 80 ? "Konfirmim i forte" : "Konfirmim nen pragun e hyrjes"}</span>
+                  <span>{isWait ? "WAIT" : `Pragu auto-trade: 80%`}</span>
+                </div>
+                <div style={{ color: C.muted, fontSize: 11, lineHeight: 1.55, marginTop: 13 }}>
+                  Pajtueshmeria e indikatoreve dhe filtrave te strategjise · nuk eshte probabilitet fitimi.
+                </div>
+              </div>
+            );
+          })()}
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+              marginTop: 16,
+              color: C.muted,
+              fontSize: 10,
+            }}
+          >
+            <span>
+              {t("signalTime")}: {dateInZone(signalTimestamp, selectedZone)}
+            </span>
+
+            <span>
+              {t("updated")}: {dateInZone(lastUpdate, selectedZone)}
+            </span>
+          </div>
+        </section>
+
+        <div style={{ marginBottom: 20 }}>
+          <GoldChart />
+        </div>
+        </>
+        )}
+
+        {activePage === "performance" && (
+        <section id="performance" className="mb-performance-panel" style={{ ...panel, marginBottom: 20 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+              marginBottom: 20,
+            }}
+          >
+            <div>
+              <div style={label}>{t("performance")}</div>
+
+              <h2
+                style={{
+                  margin: "7px 0 0",
+                  fontSize: 20,
+                  fontWeight: 850,
+                }}
+              >
+                {t("strategyStats")}
+              </h2>
+            </div>
+
+            <button
+              onClick={() => void refreshBacktest()}
+              disabled={backtestLoading}
+              style={{
+                ...buttonStyle,
+                opacity: backtestLoading ? 0.6 : 1,
+              }}
+            >
+              {backtestLoading ? t("loadingStats") : t("recalculate")}
+            </button>
+          </div>
+
+          {backtestError && (
+            <div
+              style={{
+                color: C.red,
+                fontSize: 12,
+                marginBottom: 15,
+                overflowWrap: "anywhere",
+              }}
+            >
+              {t("errorBacktest")}: {backtestError}
+            </div>
+          )}
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+              gap: 11,
+            }}
+          >
+            {stats.map((stat) => (
+              <div
+                key={stat.title}
+                style={{
+                  background: C.panel2,
+                  border: "1px solid rgba(57,255,136,0.14)",
+                  borderRadius: 13,
+                  padding: 15,
+                  minWidth: 0,
+                }}
+              >
+                <div style={label}>{stat.title}</div>
+
+                <div
+                  style={{
+                    marginTop: 11,
+                    fontSize: 22,
+                    fontWeight: 850,
+                    color: stat.color,
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {backtestLoading ? "—" : stat.value}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+              gap: 11,
+              marginTop: 12,
+            }}
+          >
+            <div
+              style={{
+                background: "rgba(57,255,136,0.06)",
+                border: `1px solid ${C.border}`,
+                borderRadius: 12,
+                padding: 14,
+              }}
+            >
+              <div style={label}>{t("startingCapital")}</div>
+
+              <div
+                style={{
+                  fontSize: 17,
+                  fontWeight: 800,
+                  marginTop: 8,
+                  color: C.gold2,
+                }}
+              >
+                {money(startingCapital)}
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: "rgba(57,255,136,0.06)",
+                border: `1px solid ${C.border}`,
+                borderRadius: 12,
+                padding: 14,
+              }}
+            >
+              <div style={label}>{t("lastBacktest")}</div>
+
+              <div
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  marginTop: 9,
+                  lineHeight: 1.5,
+                }}
+              >
+                {dateInZone(
+                  first(backtest, "timestamp", "updatedAt", "lastRun", "date"),
+                  selectedZone
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        )}
+
+        {activePage === "history" && (
+        <section id="trade-history" className="mb-history-panel" style={panel}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 12,
+              flexWrap: "wrap",
+              marginBottom: 17,
+            }}
+          >
+            <div>
+              <div style={label}>{t("history")}</div>
+
+              <h2
+                style={{
+                  fontSize: 20,
+                  fontWeight: 850,
+                  margin: "7px 0 0",
+                }}
+              >
+                {t("recentTrades")}
+              </h2>
+            </div>
+
+            <span
+              style={{
+                color: C.gold2,
+                fontSize: 11,
+                background: "rgba(57,255,136,0.10)",
+                border: `1px solid ${C.border}`,
+                borderRadius: 20,
+                padding: "7px 10px",
+              }}
+            >
+              {tradeList.length} {t("trades").toLowerCase()}
+            </span>
+          </div>
+
+          <div
+            style={{
+              width: "100%",
+              overflowX: "auto",
+              borderRadius: 12,
+              border: "1px solid rgba(57,255,136,0.14)",
+            }}
+          >
+            <table
+              style={{
+                width: "100%",
+                borderCollapse: "collapse",
+                minWidth: 660,
+              }}
+            >
+              <thead>
+                <tr>
+                  <th style={thStyle}>{t("direction")}</th>
+                  <th style={thStyle}>{t("entry")}</th>
+                  <th style={thStyle}>{t("entryTime")}</th>
+                  <th style={thStyle}>{t("exit")}</th>
+                  <th style={thStyle}>{t("exitTime")}</th>
+                  <th style={thStyle}>{t("return")}</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {tradeList.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      style={{
+                        ...tdStyle,
+                        textAlign: "center",
+                        padding: "32px 12px",
+                        color: C.muted,
+                      }}
+                    >
+                      {backtestLoading ? t("loading") : t("noTrades")}
+                    </td>
+                  </tr>
+                ) : (
+                  tradeList.map((trade, index) => {
+                    const side = tradeSide(trade);
+                    const isLong =
+                      side.includes("BUY") || side.includes("LONG");
+                    const isShort =
+                      side.includes("SELL") || side.includes("SHORT");
+                    const ret = tradeReturn(trade);
+
+                    return (
+                      <tr
+                        key={`${String(tradeEntryTime(trade) ?? index)}-${index}`}
+                      >
+                        <td style={tdStyle}>
+                          <span
+                            style={{
+                              color: isLong
+                                ? C.green
+                                : isShort
+                                  ? C.red
+                                  : C.gold2,
+                              fontWeight: 800,
+                            }}
+                          >
+                            {isLong
+                              ? t("buy")
+                              : isShort
+                                ? t("sell")
+                                : side}
+                          </span>
+                        </td>
+
+                        <td
+                          style={{
+                            ...tdStyle,
+                            fontVariantNumeric: "tabular-nums",
+                          }}
+                        >
+                          {money(tradeEntry(trade))}
+                        </td>
+
+                        <td style={{ ...tdStyle, color: C.muted }}>
+                          {dateInZone(tradeEntryTime(trade), selectedZone)}
+                        </td>
+
+                        <td
+                          style={{
+                            ...tdStyle,
+                            fontVariantNumeric: "tabular-nums",
+                          }}
+                        >
+                          {money(tradeExit(trade))}
+                        </td>
+
+                        <td style={{ ...tdStyle, color: C.muted }}>
+                          {dateInZone(tradeExitTime(trade), selectedZone)}
+                        </td>
+
+                        <td
+                          style={{
+                            ...tdStyle,
+                            color: ret !== null && ret < 0 ? C.red : C.green,
+                            fontWeight: 800,
+                          }}
+                        >
+                          {percent(ret)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div
+            style={{
+              marginTop: 15,
+              color: C.muted,
+              fontSize: 10,
+              lineHeight: 1.6,
+            }}
+          >
+            {t("activeZone")}: {currentZone?.flag}{" "}
+            {currentZone?.name ?? selectedZone}
+          </div>
+        </section>
+
+        )}
+
+        <footer
+          style={{
+            textAlign: "center",
+            marginTop: 28,
+            padding: "18px 0 4px",
+            color: "#66676d",
+            fontSize: 10,
+            letterSpacing: 2,
+          }}
+        >
+          <span style={{ color: C.gold }}>MB</span> MADARABOT · GOLD TRADING
+          SYSTEM
+
+          <div style={{ marginTop: 7, letterSpacing: 0.2 }}>
+            {selectedLanguage?.flag} {selectedLanguage?.name}
+          </div>
+        </footer>
+      </div>
+
+      <style jsx global>{`
+        .kl-matrix-rain {
+          position: fixed; inset: 0; z-index: 0; overflow: hidden;
+          pointer-events: none; opacity: 0.23;
+          mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 82%, transparent);
+          -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 82%, transparent);
+        }
+        .kl-matrix-rain span {
+          position: absolute; top: -125%; display: block; color: #39ff88;
+          font: 700 10px/2.1 ui-monospace, SFMono-Regular, Menlo, monospace;
+          letter-spacing: 3px; writing-mode: vertical-rl; white-space: pre;
+          text-shadow: 0 0 7px rgba(57,255,136,.85), 0 0 18px rgba(57,255,136,.35);
+          animation: klMatrixFall linear infinite; user-select: none;
+        }
+        @keyframes klMatrixFall {
+          from { transform: translate3d(0, -5vh, 0); }
+          to { transform: translate3d(0, 235vh, 0); }
+        }
+
+        * {
+          box-sizing: border-box;
+        }
+
+        html {
+          background: ${C.bg};
+          color-scheme: dark;
+        }
+
+        body {
+          margin: 0;
+          background: ${C.bg};
+          background-image: radial-gradient(circle at 50% 0%, rgba(57, 255, 136, 0.08), transparent 42%);
+        }
+
+        .kl-dashboard-shell > header {
+          padding: 12px 15px;
+          border: 1px solid rgba(57, 255, 136, 0.24);
+          border-radius: 16px;
+          background: rgba(15, 12, 7, 0.86);
+          box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+        }
+
+        .kl-dashboard-shell section {
+          box-shadow: 0 12px 34px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.035);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+        }
+
+        .kl-dashboard-shell button {
+          transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+        }
+
+        .kl-dashboard-shell button:active {
+          transform: scale(0.98);
+        }
+
+        .kl-dashboard-shell button:hover:not(:disabled) {
+          border-color: rgba(57, 255, 136, 0.72) !important;
+          box-shadow: 0 0 18px rgba(57, 255, 136, 0.14);
+        }
+
+        .kl-dashboard-shell table thead th {
+          background: rgba(57, 255, 136, 0.10);
+          color: #d9ffea !important;
+        }
+
+        .mb-quick-nav {
+          display:flex; gap:8px; flex-wrap:wrap; margin:-7px 0 16px;
+        }
+        .mb-bottom-nav { display:none; }
+        .mb-bottom-nav button {
+          min-width:0; flex:1 1 0; display:flex; flex-direction:column; align-items:center;
+          justify-content:center; gap:7px; padding:11px 3px 9px; border:0; border-radius:20px;
+          color:#d9ffea; background:transparent; text-decoration:none; font-size:10px; font-weight:750;
+          letter-spacing:.2px; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent;
+        }
+        .mb-bottom-nav button.active {
+          color:#39ff88; background:rgba(57,255,136,.13); box-shadow:inset 0 0 0 1px rgba(57,255,136,.2), 0 0 16px rgba(57,255,136,.08);
+        }
+        .mb-bottom-nav button:active, .mb-bottom-nav button:focus-visible {
+          color:#39ff88; background:rgba(57,255,136,.12); outline:none;
+        }
+        .mb-bottom-nav a {
+          min-width:0; flex:1 1 0; display:flex; flex-direction:column; align-items:center;
+          justify-content:center; gap:7px; padding:11px 3px 9px; border-radius:20px;
+          color:#d9ffea; text-decoration:none; font-size:10px; font-weight:750;
+          letter-spacing:.2px; text-align:center; -webkit-tap-highlight-color:transparent;
+        }
+        .mb-bottom-nav a:active, .mb-bottom-nav a:focus-visible {
+          color:#39ff88; background:rgba(57,255,136,.12); outline:none;
+        }
+        .mb-bottom-nav svg {
+          width:27px; height:27px; fill:none; stroke:currentColor; stroke-width:2;
+          stroke-linecap:round; stroke-linejoin:round;
+        }
+        .mb-quick-nav a {
+          color:#8dffb7; text-decoration:none; font-size:10px; font-weight:800;
+          letter-spacing:1px; padding:8px 12px; border-radius:999px;
+          border:1px solid rgba(57,255,136,.22); background:rgba(4,35,18,.62);
+          transition:all .16s ease;
+        }
+        .mb-quick-nav a:hover { color:#e0ffed; border-color:rgba(57,255,136,.62); background:rgba(57,255,136,.14); }
+        .mb-chart-panel {
+          margin:0 0 18px; padding:15px; border-radius:18px;
+          border:1px solid rgba(57,255,136,.24);
+          background:linear-gradient(145deg,rgba(5,35,18,.9),rgba(2,12,6,.96));
+          box-shadow:0 16px 42px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.045);
+          backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+        }
+        .mb-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; }
+        .mb-eyebrow { color:#39ff88; font-size:9px; font-weight:900; letter-spacing:1.8px; }
+        .mb-section-heading h2 { margin:5px 0 0; color:#fff4d5; font-size:17px; letter-spacing:.3px; }
+        .mb-section-heading h2 span { color:#7dffad; font-size:10px; letter-spacing:1.3px; margin-left:5px; }
+        .mb-live-pill { display:inline-flex; align-items:center; gap:7px; color:#83e8c2; font-size:9px; font-weight:900; letter-spacing:1.2px; padding:7px 10px; border:1px solid rgba(76,220,173,.22); border-radius:999px; background:rgba(20,220,105,.1); }
+        .mb-live-pill i { width:6px; height:6px; border-radius:50%; background:#54e2b0; box-shadow:0 0 10px #54e2b0; }
+        .mb-signal-panel, .mb-performance-panel, .mb-history-panel {
+          border-color:rgba(57,255,136,.24) !important;
+          background:linear-gradient(150deg,rgba(5,28,14,.94),rgba(2,10,5,.97)) !important;
+        }
+        .mb-signal-panel { position:relative; overflow:hidden; }
+        .mb-signal-panel:before, .mb-performance-panel:before, .mb-history-panel:before {
+          content:""; display:block; height:1px; position:absolute; top:0; left:7%; right:7%;
+          background:linear-gradient(90deg,transparent,rgba(183,255,213,.68),transparent);
+        }
+        .mb-performance-panel, .mb-history-panel { position:relative; overflow:hidden; }
+        .mb-chart-panel > div:last-child { max-width:100%; }
+
+        @media (max-width: 640px) {
+          .kl-dashboard-shell { width: 100%; }
+          .kl-dashboard-shell > header { margin-bottom: 14px !important; }
+          .kl-dashboard-shell section { border-radius: 14px !important; }
+          .mb-quick-nav { display:none; }
+          .mb-bottom-nav {
+            display:flex; position:fixed; z-index:9999; left:50%; bottom:max(7px, env(safe-area-inset-bottom));
+            transform:translateX(-50%); width:calc(100% - 44px); max-width:480px;
+            padding:4px 5px; border-radius:20px; gap:2px;
+            background:rgba(25,27,26,.94); border:1px solid rgba(220,255,235,.16);
+            box-shadow:0 8px 24px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.07);
+            backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+          }
+          .mb-bottom-nav button {
+            gap:4px; padding:6px 2px 5px; border-radius:14px;
+            font-size:8px; letter-spacing:0; line-height:1.15;
+          }
+          .mb-bottom-nav button.active { border-radius:14px; }
+          .mb-bottom-nav svg { width:20px; height:20px; }
+          .kl-dashboard-shell { padding-bottom:76px !important; }
+          .mb-chart-panel { padding:10px; margin-bottom:13px; }
+          .mb-section-heading h2 { font-size:15px; }
+          .mb-signal-panel, .mb-performance-panel, .mb-history-panel { padding:14px !important; }
+        }
+
+        button,
+        select {
+          font: inherit;
+        }
+
+        button {
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        button:focus-visible,
+        select:focus-visible {
+          outline: 2px solid ${C.gold};
+          outline-offset: 3px;
+        }
+
+        button:disabled {
+          cursor: not-allowed;
+        }
+
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(-4px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        ::selection {
+          background: rgba(57, 255, 136, 0.28);
+          color: #fff;
+        }
+      `}</style>
+    </main>
+  );
+}
