@@ -2415,6 +2415,7 @@ export default function Home() {
         </div>
 
         {activePage === "signal" && (
+        <>
         <section id="live-signal" className="mb-signal-panel" style={{ ...panel, marginBottom: 20 }}>
           <div
             style={{
@@ -2630,6 +2631,7 @@ export default function Home() {
         <div style={{ marginBottom: 20 }}>
           <GoldChart />
         </div>
+        </>
         )}
 
         {activePage === "performance" && (
