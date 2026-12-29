@@ -2632,6 +2632,51 @@ export default function Home() {
             ))}
           </div>
 
+          {(() => {
+            const rawSetupScore = Number(first(signal, "confidence", "setupScore", "setup_score") ?? 0);
+            const setupScore = Number.isFinite(rawSetupScore)
+              ? Math.max(0, Math.min(100, Math.round(rawSetupScore)))
+              : 0;
+            const scoreColor = isWait ? C.muted : setupScore >= 80 ? C.green : C.gold;
+            return (
+              <div
+                aria-label="Setup strength score"
+                style={{
+                  marginTop: 18,
+                  padding: "18px 16px",
+                  borderRadius: 14,
+                  border: "1px solid rgba(57,255,136,0.18)",
+                  background: "linear-gradient(145deg, rgba(5,24,16,0.92), rgba(2,12,9,0.96))",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <div style={{ color: C.green, fontSize: 12, letterSpacing: 3, fontWeight: 700 }}>
+                    SETUP STRENGTH
+                  </div>
+                  <div style={{ color: C.muted, fontSize: 10, letterSpacing: 2 }}>
+                    RULE SCORE
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginTop: 16 }}>
+                  <span style={{ color: scoreColor, fontSize: 48, lineHeight: 1, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>
+                    {setupScore}
+                  </span>
+                  <span style={{ color: C.gold2, fontSize: 22, fontWeight: 800 }}>%</span>
+                </div>
+                <div style={{ height: 9, borderRadius: 99, background: "rgba(57,255,136,0.10)", overflow: "hidden", marginTop: 18 }}>
+                  <div style={{ width: `${setupScore}%`, height: "100%", borderRadius: 99, background: scoreColor, boxShadow: isWait ? "none" : `0 0 14px ${scoreColor}70`, transition: "width 350ms ease" }} />
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 12, color: C.muted, fontSize: 11 }}>
+                  <span>{isWait ? "No setup aktiv" : setupScore >= 80 ? "Konfirmim i forte" : "Konfirmim nen pragun e hyrjes"}</span>
+                  <span>{isWait ? "WAIT" : `Pragu auto-trade: 80%`}</span>
+                </div>
+                <div style={{ color: C.muted, fontSize: 11, lineHeight: 1.55, marginTop: 13 }}>
+                  Pajtueshmeria e indikatoreve dhe filtrave te strategjise · nuk eshte probabilitet fitimi.
+                </div>
+              </div>
+            );
+          })()}
+
           <div
             style={{
               display: "flex",
