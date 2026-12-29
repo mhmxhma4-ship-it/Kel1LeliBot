@@ -543,8 +543,13 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     ? sellNotChasing && (sellM1Votes >= 2 || (liveSellBreak && sellM1Votes >= 1))
     : sellM1Votes >= 2;
 
-  const buyPullback = touchedBuyZone && buyM5Reaction;
-  const sellPullback = touchedSellZone && sellM5Reaction;
+  // EARLY ENTRY: nese cmimi ka prekur zonen EMA ne M5 dhe M1 jep
+  // dy vota drejtimi + thyerje live, lejo hyrjen para se M5 te mbylle
+  // reagimin. Kjo nuk e heq filtrin e trendit te forte kunder.
+  const earlyBuyEntry = touchedBuyZone && liveBuyBreak && buyM1Votes >= 2 && buyNotChasing;
+  const earlySellEntry = touchedSellZone && liveSellBreak && sellM1Votes >= 2 && sellNotChasing;
+  const buyPullback = touchedBuyZone && (buyM5Reaction || earlyBuyEntry);
+  const sellPullback = touchedSellZone && (sellM5Reaction || earlySellEntry);
   const buyAllowed = !(h1Bear && m15Bear);
 
   // Smart Money Concepts: use only confirmed, closed M5 candles.
@@ -607,13 +612,13 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   if (buyPullback && buyM1Ready && buyAllowed && !(sellPullback && sellM1Ready && sellAllowed)) {
     signal = "BUY";
     const smartVotes = [recentBullishSweep, recentBullishBreak, bullishFvgActive, bullishOrderBlockActive].filter(Boolean).length;
-    confidence = Math.min(94, 72 + (h1Bull ? 3 : 0) + (h4Bull ? 3 : 0) + (m15Bull ? 2 : 0) + (buyM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "BUYERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
-    setup = `Pullback bullish: M5 reagoi nga zona EMA; M1 ${buyM1Votes}/3${liveBuyBreak ? ", live micro-break BUY" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
+    confidence = Math.min(94, (earlyBuyEntry && !buyM5Reaction ? 66 : 72) + (h1Bull ? 3 : 0) + (h4Bull ? 3 : 0) + (m15Bull ? 2 : 0) + (buyM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "BUYERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
+    setup = `${earlyBuyEntry && !buyM5Reaction ? "EARLY BUY" : "Pullback bullish"}: ${earlyBuyEntry && !buyM5Reaction ? "M5 preku zonen EMA; M1 dha konfirmim te hershem" : "M5 reagoi nga zona EMA"}; M1 ${buyM1Votes}/3${liveBuyBreak ? ", live micro-break BUY" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
   } else if (sellPullback && sellM1Ready && sellAllowed) {
     signal = "SELL";
     const smartVotes = [recentBearishSweep, recentBearishBreak, bearishFvgActive, bearishOrderBlockActive].filter(Boolean).length;
-    confidence = Math.min(94, 72 + (h1Bear ? 3 : 0) + (h4Bear ? 3 : 0) + (m15Bear ? 2 : 0) + (sellM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "SELLERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
-    setup = `Pullback bearish: M5 reagoi nga zona EMA; M1 ${sellM1Votes}/3${liveSellBreak ? ", live micro-break SELL" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
+    confidence = Math.min(94, (earlySellEntry && !sellM5Reaction ? 66 : 72) + (h1Bear ? 3 : 0) + (h4Bear ? 3 : 0) + (m15Bear ? 2 : 0) + (sellM1Votes === 3 ? 4 : 0) + Math.min(8, smartVotes * 2) + (volumePressure === "SELLERS" ? 2 : 0) + (session === "LONDON" || session === "NEW_YORK" ? 1 : 0));
+    setup = `${earlySellEntry && !sellM5Reaction ? "EARLY SELL" : "Pullback bearish"}: ${earlySellEntry && !sellM5Reaction ? "M5 preku zonen EMA; M1 dha konfirmim te hershem" : "M5 reagoi nga zona EMA"}; M1 ${sellM1Votes}/3${liveSellBreak ? ", live micro-break SELL" : ""}; quote ${hasLiveQuote ? "konfirmon drejtimin" : "pa live quote"}; SMC ${smartVotes}/4; H4 ${h4Trend}; volume ${volumePressure}`;
   } else if (buyPullback && !buyAllowed) {
     setup = "WAIT: H1 dhe M15 jane fuqishem bearish; shmanget BUY kunder trendit.";
   } else if (sellPullback && !sellAllowed) {
