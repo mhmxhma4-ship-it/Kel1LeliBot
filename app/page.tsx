@@ -1066,10 +1066,11 @@ export default function Home() {
         // Hold the confirmed direction during temporary WAIT flicker in the same M5 candle.
         // Clear it when a new M5 candle starts, so the UI never presents an expired entry as new.
         const lastActionable = lastActionableSignalRef.current;
-        const sameCandle =
-          Boolean(lastActionable?.latestCandleAt) &&
-          Boolean(data?.latestCandleAt) &&
-          String(lastActionable.latestCandleAt) === String(data.latestCandleAt);
+        const sameCandle = Boolean(
+          lastActionable?.latestCandleAt &&
+          data?.latestCandleAt &&
+          String(lastActionable.latestCandleAt) === String(data.latestCandleAt)
+        );
 
         if (lastActionable && sameCandle) {
           return {

@@ -79,8 +79,8 @@ function hasValidSession(request: NextRequest): boolean {
 const BIQUOTE_FRAMES=["M1","M5","M15","H1","H4"] as const;
 type BiquoteFrame=typeof BIQUOTE_FRAMES[number];
 const BIQUOTE_INTERVALS:Record<BiquoteFrame,string>={M1:"1m",M5:"5m",M15:"15m",H1:"1h",H4:"4h"};
-const BIQUOTE_LIMITS:Record<BiquoteFrame,number>={M1:300,M5:288,M15:192,H1:168,H4:180};
-const BIQUOTE_MINIMUMS:Record<BiquoteFrame,number>={M1:220,M5:220,M15:50,H1:50,H4:50};
+const BIQUOTE_LIMITS:Record<BiquoteFrame,number>={M1:300,M5:288,M15:192,H1:240,H4:240};
+const BIQUOTE_MINIMUMS:Record<BiquoteFrame,number>={M1:220,M5:220,M15:50,H1:210,H4:210};
 function utcIso(v:unknown):string|null{if(typeof v!=="string"||!v.trim())return null;const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toISOString():null;}
 function normalizeBiquoteBars(raw:any):Candle[]{
  const bars=Array.isArray(raw?.bars)?raw.bars:[],out:Candle[]=[];

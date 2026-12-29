@@ -463,8 +463,9 @@ export type HybridStrategyInput = { M1: Candle[]; M5: Candle[]; M15: Candle[]; H
 /** Pullback-first strategy: H1/M15 are soft context filters, not mandatory alignment gates. */
 export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResult {
   for (const frame of ["M1", "M5", "M15", "H1"] as const) {
-    if (!Array.isArray(input[frame]) || input[frame].length < 50) {
-      throw new Error(`${frame}: Nevojiten te pakten 50 qirinj te mbyllur; u moren ${input[frame]?.length ?? 0}.`);
+    const minimum = frame === "H1" ? 210 : 50;
+    if (!Array.isArray(input[frame]) || input[frame].length < minimum) {
+      throw new Error(`${frame}: Nevojiten te pakten ${minimum} qirinj te mbyllur; u moren ${input[frame]?.length ?? 0}.`);
     }
   }
 
@@ -487,7 +488,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const c5 = m5[n5], prev5 = m5[n5 - 1];
   const c15 = m15[n15], ch = h1[nh];
 
-  const h9 = ah.e9[nh], h21 = ah.e21[nh], hLong = ah.e200[nh] ?? ah.e50[nh];
+  const h9 = ah.e9[nh], h21 = ah.e21[nh], hLong = ah.e200[nh];
   const p9 = a15.e9[n15], p21 = a15.e21[n15], p50 = a15.e50[n15];
   const m9 = a5.e9[n5], m21 = a5.e21[n5], atr = a5.atr[n5];
   const s9 = a1.e9[n1], s21 = a1.e21[n1], rsi1 = a1.rsi[n1], prevRsi1 = a1.rsi[n1 - 1], atr1 = a1.atr[n1];
@@ -500,7 +501,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const h1Bull = ch.close > hLong! && h9! > h21!;
   const h1Bear = ch.close < hLong! && h9! < h21!;
   const h4Index = h4.length - 1;
-  const h4Long = a4 ? (a4.e200[h4Index] ?? a4.e50[h4Index]) : null;
+  const h4Long = a4 ? a4.e200[h4Index] : null;
   const h4Bull = !!(a4 && h4Long !== null && h4[h4Index].close > h4Long && a4.e9[h4Index]! > a4.e21[h4Index]!);
   const h4Bear = !!(a4 && h4Long !== null && h4[h4Index].close < h4Long && a4.e9[h4Index]! < a4.e21[h4Index]!);
   const h4Trend = h4Bull ? "BULLISH" as const : h4Bear ? "BEARISH" as const : "NEUTRAL" as const;
@@ -560,14 +561,14 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     ? sellNotChasing && (sellM1Votes >= 2 || (liveSellBreak && sellM1Votes >= 1))
     : sellM1Votes >= 2;
 
-  // EARLY ENTRY: nese cmimi ka prekur zonen EMA ne M5 dhe M1 jep
-  // dy vota drejtimi + thyerje live, lejo hyrjen para se M5 te mbylle
-  // reagimin. Kjo nuk e heq filtrin e trendit te forte kunder.
-  const earlyBuyEntry = touchedBuyZone && liveBuyBreak && buyM1Votes >= 2 && buyNotChasing;
-  const earlySellEntry = touchedSellZone && liveSellBreak && sellM1Votes >= 2 && sellNotChasing;
-  const buyPullback = touchedBuyZone && (buyM5Reaction || earlyBuyEntry);
-  const sellPullback = touchedSellZone && (sellM5Reaction || earlySellEntry);
-  const buyAllowed = !(h1Bear && m15Bear);
+  // MADARA GOLD ELITE: no early M1-only entries. M5 must close a reaction
+  // after the pullback; M1 is only a secondary timing confirmation.
+  const earlyBuyEntry = false;
+  const earlySellEntry = false;
+  const buyPullback = touchedBuyZone && buyM5Reaction;
+  const sellPullback = touchedSellZone && sellM5Reaction;
+  // Require H1 and M15 to agree. H4 may be neutral, but must not oppose.
+  const buyAllowed = h1Bull && m15Bull && !(a4 && h4Bear);
 
   // Smart Money Concepts: use only confirmed, closed M5 candles.
   const smc = analyzeSMC(m5.map((c) => ({
@@ -630,7 +631,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     session, h4Trend, volumePressure, relativeVolume,
     volatilityRatio: roundIndicator(volatilityRatio), momentumScore, noTradeZone,
   };
-  const sellAllowed = !(h1Bull && m15Bull);
+  const sellAllowed = h1Bear && m15Bear && !(a4 && h4Bull);
 
   let signal: TradeSignal = "WAIT";
   let confidence = 0;
@@ -651,9 +652,9 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   } else if (noTradeZone) {
     setup = "WAIT: No-Trade Zone; EMA-t jane te ngjeshura dhe tregu eshte ne range.";
   } else if (buyPullback && !buyAllowed) {
-    setup = "WAIT: H1 dhe M15 jane fuqishem bearish; shmanget BUY kunder trendit.";
+    setup = "WAIT: BUY refuzohet; H1/M15 nuk jane te dy bullish ose H4 eshte bearish.";
   } else if (sellPullback && !sellAllowed) {
-    setup = "WAIT: H1 dhe M15 jane fuqishem bullish; shmanget SELL kunder trendit.";
+    setup = "WAIT: SELL refuzohet; H1/M15 nuk jane te dy bearish ose H4 eshte bullish.";
   } else if (buyPullback || sellPullback) {
     setup = hasLiveQuote && ((buyPullback && !buyNotChasing) || (sellPullback && !sellNotChasing))
       ? "WAIT: Cmimi eshte zgjatur shume nga pika e fundit M1; nuk ndiqet levizja me vonese."
