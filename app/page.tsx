@@ -1981,7 +1981,7 @@ export default function Home() {
       }}
     >
       <MatrixRain />
-      <div className="kl-dashboard-shell" style={{ maxWidth: 1320, margin: "0 auto" }}>
+      <div className="kl-dashboard-shell" style={{ maxWidth: 1320, margin: "0 auto", position: "relative", zIndex: 1 }}>
         <header
           style={{
             display: "flex",
