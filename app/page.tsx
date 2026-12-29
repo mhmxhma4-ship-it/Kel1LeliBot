@@ -1001,7 +1001,6 @@ export default function Home() {
   }, [selectedZone]);
 
   const refreshSignal = useCallback(async () => {
-    setSignalLoading(true);
     setSignalError("");
 
     try {
@@ -1082,7 +1081,7 @@ export default function Home() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
       await refreshQuote();
-      if (active) timer = setTimeout(poll, 1000);
+      if (active) timer = setTimeout(poll, 500);
     };
     void poll();
     return () => {
