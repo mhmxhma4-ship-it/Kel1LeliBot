@@ -55,7 +55,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [positions, setPositions] = useState<MT5Position[]>([]);
   const [connected, setConnected] = useState(false);
   const [enabled, setEnabled] = useState(false);
-  const [target, setTarget] = useState("10");
+  const [target, setTarget] = useState("0.10");
   const [lotSize, setLotSize] = useState("0.01");
   const [mode, setMode] = useState<"per_position" | "total">("per_position");
   const [settingsSaved, setSettingsSaved] = useState(false);
