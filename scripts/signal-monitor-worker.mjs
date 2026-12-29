@@ -5,7 +5,7 @@ const baseUrl = (process.env.KELI_APP_URL || "").replace(/\/$/, "");
 const accessSecret = process.env.ACCESS_ADMIN_SECRET || "";
 const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-const intervalMs = Math.max(1000, Math.min(30000, Number(process.env.AUTOMATION_WORKER_INTERVAL_MS || 2000)));
+const intervalMs = Math.max(200, Math.min(30000, Number(process.env.AUTOMATION_WORKER_INTERVAL_MS || 250)));
 
 if (!baseUrl || !accessSecret || !supabaseUrl || !serviceKey) {
   console.error("Worker configuration missing: KELI_APP_URL, ACCESS_ADMIN_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.");
@@ -70,7 +70,7 @@ async function runAccount(settings) {
   }
 }
 
-console.log(`KeliLeliBot Railway automation worker started. Tick: ${intervalMs}ms.`);
+console.log(`KeliLeliBot Railway automation worker started. Tick target: ${intervalMs}ms.`);
 while (!stopping) {
   const started = Date.now();
   try {
