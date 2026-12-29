@@ -463,7 +463,7 @@ export type HybridStrategyInput = { M1: Candle[]; M5: Candle[]; M15: Candle[]; H
 /** Pullback-first strategy: H1/M15 are soft context filters, not mandatory alignment gates. */
 export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResult {
   for (const frame of ["M1", "M5", "M15", "H1"] as const) {
-    const minimum = frame === "H1" ? 210 : 50;
+    const minimum = frame === "H1" ? 120 : 50;
     if (!Array.isArray(input[frame]) || input[frame].length < minimum) {
       throw new Error(`${frame}: Nevojiten te pakten ${minimum} qirinj te mbyllur; u moren ${input[frame]?.length ?? 0}.`);
     }
@@ -477,6 +477,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
       e50: calculateEMA(closes, 50),
       e200: calculateEMA(closes, 200),
       e150: calculateEMA(closes, 150),
+      e100: calculateEMA(closes, 100),
       rsi: calculateRSISeries(closes, 14),
       atr: calculateATR(items, 14),
     };
@@ -489,7 +490,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const c5 = m5[n5], prev5 = m5[n5 - 1];
   const c15 = m15[n15], ch = h1[nh];
 
-  const h9 = ah.e9[nh], h21 = ah.e21[nh], hLong = ah.e200[nh];
+  const h9 = ah.e9[nh], h21 = ah.e21[nh], hLong = ah.e100[nh];
   const p9 = a15.e9[n15], p21 = a15.e21[n15], p50 = a15.e50[n15];
   const m9 = a5.e9[n5], m21 = a5.e21[n5], atr = a5.atr[n5];
   const s9 = a1.e9[n1], s21 = a1.e21[n1], rsi1 = a1.rsi[n1], prevRsi1 = a1.rsi[n1 - 1], atr1 = a1.atr[n1];
@@ -569,7 +570,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const earlySellEntry = false;
   const buyPullback = touchedBuyZone && buyM5Reaction;
   const sellPullback = touchedSellZone && sellM5Reaction;
-  // Require H1 and M15 to agree. H4 may be neutral, but must not oppose.
+  // H1 uses EMA100 because the Biquote H1 feed returns at most 168 closed candles. H4 may be neutral, but must not oppose.
   const buyAllowed = h1Bull && m15Bull && !(a4 && h4Bear);
 
   // Smart Money Concepts: use only confirmed, closed M5 candles.
