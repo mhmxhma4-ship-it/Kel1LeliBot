@@ -170,9 +170,23 @@ export async function POST(request: NextRequest) {
     if (!snapshot.account.terminalConnected || !snapshot.account.tradeAllowed) {
       return fail("MT5 nuk eshte i lidhur ose tregtimi nuk lejohet ne terminal.", 409);
     }
-    const accountTradeMode = String(snapshot.account.tradeMode ?? "").toUpperCase();
-    if (!accountTradeMode.includes("DEMO")) {
-      return fail("MADARA GOLD ELITE eshte DEMO-ONLY: MT5 nuk konfirmoi qarte nje llogari DEMO. Asnje urdher nuk u dergua.", 409);
+    // Allow both verified DEMO and REAL/LIVE accounts. Reject contest and
+    // unknown modes rather than silently enabling orders on an unclassified account.
+    const rawTradeMode = snapshot.account.tradeMode;
+    const accountTradeMode = String(rawTradeMode ?? "").trim().toUpperCase();
+    const numericTradeMode = Number(rawTradeMode);
+    const isDemoAccount =
+      accountTradeMode.includes("DEMO") ||
+      (rawTradeMode !== null && rawTradeMode !== "" && Number.isFinite(numericTradeMode) && numericTradeMode === 0);
+    const isLiveAccount =
+      accountTradeMode.includes("REAL") ||
+      accountTradeMode.includes("LIVE") ||
+      (rawTradeMode !== null && rawTradeMode !== "" && Number.isFinite(numericTradeMode) && numericTradeMode === 2);
+    if (!isDemoAccount && !isLiveAccount) {
+      return fail(
+        "Lloji i llogarise MT5 nuk u njoh (" + (accountTradeMode || "pa informacion") + "). Lejohen vetem DEMO ose LIVE/REAL; asnje urdher nuk u dergua.",
+        409
+      );
     }
 
     // Reversal protection: close only this bot's ordinary XAUUSD position
