@@ -1,2 +1,3 @@
-# Kel1LeliBot
-KeliLeliboT
+# MADARA XAUUSD
+
+MADARA XAUUSD gold trading dashboard.
