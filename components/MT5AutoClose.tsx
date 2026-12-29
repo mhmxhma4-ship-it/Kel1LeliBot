@@ -484,7 +484,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         <button type="button" onClick={saveSettings} disabled={!settingsLoaded} style={{ ...action, background: settingsSaved ? "rgba(57,255,136,.18)" : "#030906", borderColor: settingsSaved ? "#42e6a4" : "rgba(57,255,136,.55)", color: "#b7ffd5" }}>
           {settingsSaved ? "SAVED ✓" : "SAVE SETTINGS"}
         </button>
-        <button type="button" className="mt5-refresh-pulse" onClick={() => void connect()} disabled={connectionBusy} style={{ ...action, background: "#03140a", borderColor: "#39ff88", color: "#d6ffe5", opacity: 1, boxShadow: "0 0 0 1px rgba(57,255,136,.18)" }}>{busy ? "REFRESHING..." : "CONNECT / REFRESH MT5"}</button>
+        <button type="button" onClick={() => void connect()} disabled={connectionBusy || busy} aria-busy={busy} style={{ ...action, background: "#03140a", borderColor: "#39ff88", color: "#d6ffe5", opacity: 1, boxShadow: "0 0 0 1px rgba(57,255,136,.18)", filter: "none", transition: "none" }}>CONNECT / REFRESH MT5</button>
         <button type="button" onClick={() => void toggleAutoClose()} disabled={connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "linear-gradient(145deg, #39ff88, #087b3b)" : "#030906", borderColor: enabled ? "#8dffb8" : "rgba(57,255,136,.55)", color: enabled ? "#001b0b" : "#b7ffd5", boxShadow: enabled ? "0 0 0 1px rgba(57,255,136,.35), 0 0 18px rgba(57,255,136,.28)" : "none" }}>
           {enabled ? "STOP AUTO CLOSE" : "START AUTO CLOSE"}
         </button>
