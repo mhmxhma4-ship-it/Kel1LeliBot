@@ -62,6 +62,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [autoTrading, setAutoTrading] = useState(false);
+  const [backgroundManaged, setBackgroundManaged] = useState(false);
   const [reentryAfterTicket, setReentryAfterTicket] = useState<number | null>(null);
   const [reentryReadyAt, setReentryReadyAt] = useState<number | null>(null);
   const [tradeMessage, setTradeMessage] = useState("Auto Trading eshte i ndalur.");
@@ -93,6 +94,40 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       setSettingsLoaded(true);
     }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/mt5/automation", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!active || !response.ok || !data.success) return;
+        const settings = data.settings || {};
+        setEnabled(settings.auto_close === true);
+        setAutoTrading(settings.auto_trading === true);
+        if (settings.target_profit != null) setTarget(String(settings.target_profit));
+        if (settings.lot_size != null) setLotSize(String(settings.lot_size));
+        if (settings.close_mode === "total" || settings.close_mode === "per_position") setMode(settings.close_mode);
+        setBackgroundManaged(true);
+        setMessage("Gjendja e Auto Close / Auto Trading u rikthye nga Railway.");
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  const saveBackgroundAutomation = useCallback(async (next: {
+    auto_close: boolean; auto_trading: boolean;
+  }) => {
+    const response = await fetch("/api/mt5/automation", {
+      method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...next, target_profit: Number(target), lot_size: Number(lotSize), close_mode: mode
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Nuk u ruajt aktivizimi ne Railway.");
+    setBackgroundManaged(true);
+  }, [target, lotSize, mode]);
 
   useEffect(() => {
     let active = true;
@@ -162,7 +197,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const executeCurrentSignal = useCallback(async () => {
     const direction = String(signal?.signal ?? "").toUpperCase();
     const candle = String(signal?.latestCandleAt ?? "");
-    if (!autoTrading || document.visibilityState !== "visible" ||
+    if (backgroundManaged || !autoTrading || document.visibilityState !== "visible" ||
         (direction !== "BUY" && direction !== "SELL") || !candle ||
         tradeBusyRef.current ||
         (reentryAfterTicket !== null && reentryReadyAt !== null && Date.now() < reentryReadyAt) ||
@@ -209,29 +244,29 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     } finally {
       tradeBusyRef.current = false;
     }
-  }, [autoTrading, signal, lotSize, reentryAfterTicket, reentryReadyAt]);
+  }, [backgroundManaged, autoTrading, signal, lotSize, reentryAfterTicket, reentryReadyAt]);
 
   useEffect(() => {
-    if (!autoTrading || reentryAfterTicket === null || reentryReadyAt === null) return;
+    if (backgroundManaged || !autoTrading || reentryAfterTicket === null || reentryReadyAt === null) return;
     const waitMs = Math.max(0, reentryReadyAt - Date.now());
     const timer = window.setTimeout(() => {
       void executeCurrentSignal();
     }, waitMs);
     return () => window.clearTimeout(timer);
-  }, [autoTrading, reentryAfterTicket, reentryReadyAt, executeCurrentSignal]);
+  }, [backgroundManaged, autoTrading, reentryAfterTicket, reentryReadyAt, executeCurrentSignal]);
 
   useEffect(() => {
-    if (!autoTrading) return;
+    if (backgroundManaged || !autoTrading) return;
     void executeCurrentSignal();
     const onVisibility = () => {
       if (document.visibilityState === "visible") void executeCurrentSignal();
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [autoTrading, executeCurrentSignal]);
+  }, [backgroundManaged, autoTrading, executeCurrentSignal]);
 
   useEffect(() => {
-    if (!enabled || !connected) return;
+    if (backgroundManaged || !enabled || !connected) return;
     const tick = () => {
       if (document.visibilityState === "visible") void checkMT5(true);
     };
@@ -242,7 +277,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [enabled, connected, checkMT5]);
+  }, [backgroundManaged, enabled, connected, checkMT5]);
 
   // Refresh open positions/P&L independently from Auto Close, without running close logic.
   useEffect(() => {
@@ -354,43 +389,49 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   };
 
   const toggleAutoTrading = async () => {
-    if (autoTrading) {
-      setAutoTrading(false);
-      setTradeMessage("Auto Trading u ndal.");
-      return;
+    try {
+      if (autoTrading) {
+        await saveBackgroundAutomation({ auto_close: enabled, auto_trading: false });
+        setAutoTrading(false);
+        setTradeMessage("Auto Trading u ndal ne Railway.");
+        return;
+      }
+      const volumeAmount = Number(lotSize);
+      if (!Number.isFinite(volumeAmount) || volumeAmount < 0.01 || volumeAmount > 100) {
+        setTradeMessage("Lot Size duhet te jete nga 0.01 deri ne 100.");
+        return;
+      }
+      const ok = await checkMT5(false);
+      if (!ok) return;
+      await saveBackgroundAutomation({ auto_close: enabled, auto_trading: true });
+      setAutoTrading(true);
+      setTradeMessage("Auto Trading eshte aktiv ne Railway dhe vazhdon edhe kur mbyll aplikacionin.");
+    } catch (error) {
+      setTradeMessage(error instanceof Error ? error.message : "Nuk u aktivizua Auto Trading ne Railway.");
     }
-    const profitAmount = Number(target);
-    const volumeAmount = Number(lotSize);
-    if (!Number.isFinite(profitAmount) || profitAmount <= 0 || profitAmount > 1000000) {
-      setTradeMessage("Vendos Profit Target nga 0.01 deri ne 1,000,000.");
-      return;
-    }
-    if (!Number.isFinite(volumeAmount) || volumeAmount < 0.01 || volumeAmount > 100) {
-      setTradeMessage("Lot Size duhet te jete nga 0.01 deri ne 100.");
-      return;
-    }
-    const ok = await checkMT5(true);
-    if (!ok) return;
-    setEnabled(true);
-    lastTradeCandleRef.current = "";
-    // Do not clear a close-triggered re-entry queued by the initial MT5 check.
-    setTradeMessage("Auto Trading aktiv. Auto Close u aktivizua gjithashtu me objektivin aktual te fitimit.");
-    setAutoTrading(true);
   };
 
   const toggleAutoClose = async () => {
-    if (enabled) {
-      setEnabled(false);
-      setMessage("Auto Close u ndal. Kontrolli automatik ka perfunduar.");
-      return;
+    try {
+      if (enabled) {
+        await saveBackgroundAutomation({ auto_close: false, auto_trading: autoTrading });
+        setEnabled(false);
+        setMessage("Auto Close u ndal ne Railway.");
+        return;
+      }
+      const amount = Number(target);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setMessage("Vendos nje objektiv fitimi me te madh se zero.");
+        return;
+      }
+      const ok = await checkMT5(false);
+      if (!ok) return;
+      await saveBackgroundAutomation({ auto_close: true, auto_trading: autoTrading });
+      setEnabled(true);
+      setMessage("Auto Close eshte aktiv ne Railway dhe vazhdon edhe kur mbyll aplikacionin.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Nuk u aktivizua Auto Close ne Railway.");
     }
-    const amount = Number(target);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setMessage("Vendos nje objektiv fitimi me te madh se zero.");
-      return;
-    }
-    const ok = await checkMT5(true);
-    if (ok) setEnabled(true);
   };
 
   const currency = account?.currency || "USD";
@@ -545,7 +586,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         </div>
       </div>
       <p style={{ margin: "14px 0 0", color: "#8e9aab", fontSize: 10, lineHeight: 1.6 }}>
-        Auto Trading dhe Auto Close punojne vetem kur kjo faqe eshte e hapur dhe aktive. Auto Trading hap vetem XAUUSD me lotin e zgjedhur ne llogari DEMO ose LIVE, nje pozicion BOT ne here. Pas mbylljes sipas objektivit, mund te rihyje menjehere ne te njejtin qiri M5 sipas sinjalit aktual.
+        Auto Close dhe Auto Trading ekzekutohen nga Railway edhe kur kjo faqe eshte e mbyllur. Kontrolli dhe ndalimi behen nga keto butona. Auto Trading hap vetem XAUUSD me lotin e zgjedhur ne llogari DEMO ose LIVE, nje pozicion BOT ne here. Pas mbylljes sipas objektivit, mund te rihyje menjehere ne te njejtin qiri M5 sipas sinjalit aktual.
       </p>
     </section>
   );
