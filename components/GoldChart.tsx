@@ -52,6 +52,8 @@ export default function GoldChart() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
+  const [priceLineValue, setPriceLineValue] = useState<number | null>(null);
+  const [priceChangePct, setPriceChangePct] = useState<number | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -62,26 +64,30 @@ export default function GoldChart() {
       layout: {
         background: {
           type: ColorType.Solid,
-          color: "#0b0c0e",
+          color: "#080d16",
         },
-        textColor: "#a8a8a8",
+        textColor: "#9aa9bd",
         fontFamily: "Inter, system-ui, sans-serif",
       },
       grid: {
-        vertLines: { color: "rgba(255,255,255,0.045)" },
-        horzLines: { color: "rgba(255,255,255,0.045)" },
+        vertLines: { color: "rgba(148,163,184,0.07)" },
+        horzLines: { color: "rgba(148,163,184,0.07)" },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
       },
       rightPriceScale: {
-        borderColor: "rgba(212,175,55,0.2)",
+        borderColor: "rgba(148,163,184,0.16)",
+        scaleMargins: { top: 0.12, bottom: 0.12 },
+        minimumWidth: 76,
       },
       timeScale: {
-        borderColor: "rgba(212,175,55,0.2)",
+        borderColor: "rgba(148,163,184,0.16)",
         timeVisible: true,
         secondsVisible: false,
-        rightOffset: 8,
+        rightOffset: 5,
+        barSpacing: 8,
+        minBarSpacing: 3,
       },
       handleScroll: {
         mouseWheel: true,
@@ -97,12 +103,12 @@ export default function GoldChart() {
     });
 
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: "#39ff88",
-      downColor: "#ff6577",
-      borderUpColor: "#39ff88",
-      borderDownColor: "#ff6577",
-      wickUpColor: "#39ff88",
-      wickDownColor: "#ff6577",
+      upColor: "#16c784",
+      downColor: "#ea3943",
+      borderUpColor: "#16c784",
+      borderDownColor: "#ea3943",
+      wickUpColor: "#16c784",
+      wickDownColor: "#ea3943",
     });
 
     chartRef.current = chart;
@@ -126,6 +132,7 @@ export default function GoldChart() {
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let firstLoad = true;
 
     async function loadCandles() {
       try {
@@ -177,8 +184,19 @@ export default function GoldChart() {
         }
 
         seriesRef.current?.setData(unique);
-        chartRef.current?.timeScale().fitContent();
+        if (firstLoad) {
+          chartRef.current?.timeScale().fitContent();
+          firstLoad = false;
+        }
 
+        const latest = data.candles[data.candles.length - 1] as Candle;
+        const previous = data.candles[data.candles.length - 2] as Candle | undefined;
+        setPriceLineValue(Number(latest.close));
+        setPriceChangePct(
+          previous && Number(previous.close) > 0
+            ? ((Number(latest.close) - Number(previous.close)) / Number(previous.close)) * 100
+            : null
+        );
         setCandles(data.candles);
         setLastUpdated(new Date().toLocaleTimeString());
         setLoading(false);
@@ -199,7 +217,7 @@ export default function GoldChart() {
 
     timer = setInterval(() => {
       void loadCandles();
-    }, 500);
+    }, 2500);
 
     return () => {
       cancelled = true;
@@ -251,14 +269,16 @@ export default function GoldChart() {
           </div>
         </div>
 
-        <div
-          style={{
-            color: "#39ff88",
-            fontSize: 10,
-            fontWeight: 700,
-          }}
-        >
-          ● AUTO UPDATE
+        <div style={{ textAlign: "right" }}>
+          <div style={{ color: "#16c784", fontSize: 10, fontWeight: 800, letterSpacing: 1 }}>
+            ● LIVE FEED
+          </div>
+          <div style={{ color: "#f8fafc", fontSize: 18, fontWeight: 850, marginTop: 5, fontVariantNumeric: "tabular-nums" }}>
+            {priceLineValue !== null ? priceLineValue.toFixed(2) : "—"}
+          </div>
+          <div style={{ color: priceChangePct === null ? "#94a3b8" : priceChangePct >= 0 ? "#16c784" : "#ea3943", fontSize: 10, fontWeight: 700, marginTop: 2 }}>
+            {priceChangePct === null ? "XAU/USD" : `${priceChangePct >= 0 ? "+" : ""}${priceChangePct.toFixed(3)}% last candle`}
+          </div>
         </div>
       </div>
 
@@ -282,12 +302,12 @@ export default function GoldChart() {
                 padding: "9px 10px",
                 borderRadius: 8,
                 border: active
-                  ? "1px solid #d4af37"
-                  : "1px solid rgba(255,255,255,0.1)",
+                  ? "1px solid rgba(214,180,90,0.9)"
+                  : "1px solid rgba(148,163,184,0.16)",
                 background: active
-                  ? "rgba(212,175,55,0.15)"
-                  : "#17181b",
-                color: active ? "#f0ce65" : "#929292",
+                  ? "linear-gradient(180deg, rgba(214,180,90,0.20), rgba(214,180,90,0.08))"
+                  : "rgba(255,255,255,0.035)",
+                color: active ? "#f4d98a" : "#9aa9bd",
                 fontSize: 11,
                 fontWeight: 800,
                 cursor: "pointer",
@@ -345,11 +365,11 @@ export default function GoldChart() {
           gap: 8,
           flexWrap: "wrap",
           marginTop: 12,
-          color: "#777",
+          color: "#8492a6",
           fontSize: 10,
         }}
       >
-        <span>{candles.length} candles</span>
+        <span>{candles.length} candles · Biquote</span>
         <span>
           {lastUpdated ? `Updated: ${lastUpdated}` : "Waiting..."}
         </span>
