@@ -118,7 +118,7 @@ export async function GET(request: NextRequest) {
     const candlesByTimeframe={M5:candlesByFrame.M5,M15:candlesByFrame.M15,H1:candlesByFrame.H1,H4:candlesByFrame.H4} as Record<Timeframe,Candle[]>;
     const multiTimeframe=analyzeMultiTimeframe(candlesByTimeframe),m5Candles=candlesByFrame.M5;
     const baseResult=analyzeCandles(m5Candles);
-    const strategyResult=analyzeHybridStrategy({M1:candlesByFrame.M1,M5:m5Candles,M15:candlesByFrame.M15,H1:candlesByFrame.H1,H4:candlesByFrame.H4});
+    const strategyResult=analyzeHybridStrategy({M1:candlesByFrame.M1,M5:m5Candles,M15:candlesByFrame.M15,H1:candlesByFrame.H1,H4:candlesByFrame.H4,livePrice:livePrice.price});
 
     const displayedPrice = livePrice.price;
 
