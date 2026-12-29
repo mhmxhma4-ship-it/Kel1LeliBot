@@ -4,7 +4,6 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   analyzeCandles,
   calculateATR,
-  parseCandles,
 } from "@/lib/strategy";
 
 export const dynamic = "force-dynamic";
@@ -101,45 +100,58 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const apiKey = process.env.TWELVE_DATA_API_KEY;
-
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: "Mungon TWELVE_DATA_API_KEY" },
-      { status: 503 }
-    );
-  }
-
   try {
-    const url = new URL("https://api.twelvedata.com/time_series");
-    url.searchParams.set("symbol", "XAU/USD");
-    url.searchParams.set("interval", "5min");
-    url.searchParams.set("outputsize", "500");
-    url.searchParams.set("apikey", apiKey);
+    // Backtest uses the same historical XAUUSD feed as the live chart.
+    // No Twelve Data key is required.
+    const historyUrl = new URL("https://biquote.io/api/XAUUSD/ohlc");
+    historyUrl.searchParams.set("interval", "5m");
+    historyUrl.searchParams.set("limit", "500");
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(historyUrl.toString(), {
       cache: "no-store",
+      headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(15000),
     });
 
-    const data = await response.json();
-
-    if (
-      !response.ok ||
-      data.status === "error" ||
-      !Array.isArray(data.values)
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            data.message ||
-            "Gabim gjate marrjes se te dhenave nga Twelve Data.",
-        },
-        { status: 502 }
-      );
+    if (!response.ok) {
+      throw new Error(`Biquote history returned HTTP ${response.status}.`);
     }
 
-    const candles = parseCandles(data.values);
+    const payload = await response.json();
+    if (!Array.isArray(payload?.bars)) {
+      throw new Error("Biquote nuk ktheu histori qirinjsh valide per backtest.");
+    }
+
+    const candles = payload.bars
+      .filter((bar: any) => bar && bar.isOpen !== true)
+      .map((bar: any) => {
+        const rawTime = String(bar.openTime ?? "");
+        const parsedTime = Date.parse(rawTime);
+        return {
+          datetime: Number.isFinite(parsedTime)
+            ? new Date(parsedTime).toISOString()
+            : "",
+          open: Number(bar.open),
+          high: Number(bar.high),
+          low: Number(bar.low),
+          close: Number(bar.close),
+          ...(Number.isFinite(Number(bar.tickVolume ?? bar.volume))
+            ? { volume: Number(bar.tickVolume ?? bar.volume) }
+            : {}),
+        };
+      })
+      .filter((candle: any) =>
+        candle.datetime &&
+        [candle.open, candle.high, candle.low, candle.close].every(Number.isFinite) &&
+        candle.open > 0 &&
+        candle.high >= Math.max(candle.open, candle.close, candle.low) &&
+        candle.low > 0 &&
+        candle.low <= Math.min(candle.open, candle.close, candle.high)
+      )
+      .sort((a: any, b: any) => Date.parse(a.datetime) - Date.parse(b.datetime))
+      .filter((candle: any, index: number, all: any[]) =>
+        index === 0 || candle.datetime !== all[index - 1].datetime
+      );
 
     if (candles.length < 220) {
       return NextResponse.json(
@@ -173,7 +185,7 @@ export async function GET(request: NextRequest) {
     const initialCapital = 1000;
     const stopLossATRMultiplier = 1.5;
     const tp1RiskReward = 1;
-    const tp2RiskReward = 2;
+    const tp2RiskReward = 3;
     const tp1CloseFraction = 0.5;
 
     const analysis = analyzeCandles(candles);
@@ -525,8 +537,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         symbol: "XAU/USD",
-        strategy: "EMA 9/21/200 + RSI 14 + MACD + ATR filters",
+        strategy: "EMA / RSI / MACD / ATR historical simulation",
         timeframe: "5min",
+        dataSource: "Biquote XAUUSD OHLC",
         candlesTested: candles.length,
         testStart: candles[0].datetime,
         testEnd: last.datetime,
@@ -557,7 +570,7 @@ export async function GET(request: NextRequest) {
         tp2RiskReward,
         trades,
         disclaimer:
-          "Backtest historik, jo garanci fitimi. TP1 mbyll 50% te pozicionit dhe TP2 synon pjesen e mbetur. Kostot dhe slippage jane supozime. Qirinjte 5-minutesh nuk tregojne gjithmone rendin e sakte te prekjes se niveleve; rezultatet jane vleresime.",
+          "Backtest historik, jo garanci fitimi. TP1 mbyll 50% te pozicionit dhe TP2 synon 3R per pjesen e mbetur. Kostot dhe slippage jane supozime. Qirinjte 5-minutesh nuk tregojne gjithmone rendin e sakte te prekjes se niveleve; rezultatet jane vleresime.",
       },
       {
         headers: {
