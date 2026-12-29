@@ -2062,11 +2062,11 @@ export default function Home() {
                   letterSpacing: 1.1,
                 }}
               >
-                Madara<span style={{ color: C.gold }}>Bot</span>
+                MADARA <span style={{ color: C.gold }}>XAUUSD</span>
               </div>
 
               <div style={{ ...label, fontSize: 9, marginTop: 3 }}>
-                GOLD TRADING SYSTEM
+                XAUUSD TRADING SYSTEM
               </div>
             </div>
           </div>
@@ -3060,8 +3060,7 @@ export default function Home() {
             letterSpacing: 2,
           }}
         >
-          <span style={{ color: C.gold }}>MB</span> MADARABOT · GOLD TRADING
-          SYSTEM
+          <span style={{ color: C.gold }}>MB</span> MADARA XAUUSD · GOLD TRADING SYSTEM
 
           <div style={{ marginTop: 7, letterSpacing: 0.2 }}>
             {selectedLanguage?.flag} {selectedLanguage?.name}
