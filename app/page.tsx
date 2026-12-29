@@ -1188,7 +1188,7 @@ export default function Home() {
       const response = await fetch("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(subscription),
+        body: JSON.stringify({ subscription }),
       });
       if (!response.ok) {
         await subscription.unsubscribe().catch(() => undefined);
