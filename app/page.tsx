@@ -703,7 +703,8 @@ const panel: React.CSSProperties = {
 const label: React.CSSProperties = {
   color: C.muted,
   fontSize: 11,
-  letterSpacing: 1.2,
+  letterSpacing: 1.5,
+                  textShadow: "0 0 22px rgba(57,255,136,0.22)",
   fontWeight: 700,
 };
 
@@ -1466,10 +1467,10 @@ export default function Home() {
               borderRadius: 22,
               padding: "34px 26px 26px",
               background:
-                "linear-gradient(155deg, rgba(22,32,49,0.97), rgba(8,13,23,0.985))",
+                "radial-gradient(ellipse at 50% 0%, rgba(57,255,136,0.13), transparent 48%), linear-gradient(155deg, rgba(8,24,19,0.98), rgba(4,11,10,0.99))",
               border: "1px solid rgba(57,255,136,0.42)",
               boxShadow:
-                "0 0 0 1px rgba(57,255,136,0.10), 0 24px 80px rgba(0,0,0,0.68), 0 0 58px rgba(57,255,136,0.12)",
+                "0 0 0 1px rgba(57,255,136,0.12), 0 24px 80px rgba(0,0,0,0.72), 0 0 65px rgba(57,255,136,0.17)",
               backdropFilter: "blur(14px)",
               WebkitBackdropFilter: "blur(14px)",
               position: "relative",
@@ -1484,12 +1485,12 @@ export default function Home() {
                 left: 24,
                 right: 24,
                 height: 2,
-                background: "linear-gradient(90deg, transparent, #39ff88, #fff0bd, #39ff88, transparent)",
+                background: "linear-gradient(90deg, transparent, #39ff88, #b8ffd2, #39ff88, transparent)",
               }}
             />
 
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-              <MadaraLogo size={68} gradientId="kl-neon-gate" />
+              <div style={{ width: 82, height: 82, display: "grid", placeItems: "center", borderRadius: 24, border: "1px solid rgba(57,255,136,0.45)", background: "linear-gradient(145deg, rgba(57,255,136,0.16), rgba(0,0,0,0.4))", boxShadow: "0 0 34px rgba(57,255,136,0.18), inset 0 0 24px rgba(57,255,136,0.08)" }}><MadaraLogo size={64} gradientId="kl-neon-gate" /></div>
 
               <div
                 style={{
@@ -1499,7 +1500,7 @@ export default function Home() {
                   letterSpacing: 1.2,
                 }}
               >
-                Madara<span style={{ color: C.green }}>Bot</span>
+                KELI<span style={{ color: C.green }}>LELI</span>
               </div>
 
               <div
@@ -1508,15 +1509,16 @@ export default function Home() {
                   fontSize: 10,
                   fontWeight: 700,
                   letterSpacing: 3,
-                  color: GOLD,
+                  color: C.green,
+                  textShadow: "0 0 14px rgba(57,255,136,0.35)",
                 }}
               >
-                GOLD TRADING SYSTEM
+                SECURE TRADING ACCESS
               </div>
 
               <h1
                 style={{
-                  margin: "24px 0 8px",
+                  margin: "22px 0 8px",
                   fontSize: 20,
                   fontWeight: 850,
                   letterSpacing: -0.2,
@@ -1540,9 +1542,9 @@ export default function Home() {
             <form onSubmit={handleAccessSubmit} noValidate style={{ marginTop: 24 }}>
               <label
                 htmlFor="access-code"
-                style={{ ...label, display: "block", marginBottom: 9, color: GOLD_SOFT }}
+                style={{ ...label, display: "block", marginBottom: 9, color: "#a7ffc3" }}
               >
-                {t("accessCode")}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><span style={{ width: 6, height: 6, borderRadius: 99, background: C.green, boxShadow: "0 0 10px #39ff88" }} />{t("accessCode")}</span>
               </label>
 
               <input
@@ -1554,7 +1556,7 @@ export default function Home() {
                   setAccessCode(event.target.value);
                   if (accessError) setAccessError("");
                 }}
-                placeholder={t("accessPlaceholder")}
+                placeholder="KELI-XXXX-XXXX"
                 autoComplete="off"
                 autoCapitalize="off"
                 autoCorrect="off"
@@ -1567,12 +1569,14 @@ export default function Home() {
                   padding: "14px 15px",
                   borderRadius: 12,
                   border: `1px solid ${
-                    accessError ? "rgba(255,101,119,0.65)" : "rgba(57,255,136,0.30)"
+                    accessError ? "rgba(255,101,119,0.65)" : "rgba(57,255,136,0.48)"
                   }`,
-                  background: "rgba(4,9,17,0.88)",
-                  color: C.text,
+                  background: "linear-gradient(110deg, rgba(2,12,8,0.98), rgba(5,22,15,0.94))",
+                  color: "#e4ffed",
                   fontSize: 15,
-                  letterSpacing: 1,
+                  fontWeight: 750,
+                  letterSpacing: 2,
+                  boxShadow: "inset 0 1px 12px rgba(0,0,0,0.38), 0 0 18px rgba(57,255,136,0.06)",
                   outline: "none",
                 }}
               />
@@ -1623,14 +1627,14 @@ export default function Home() {
                   padding: "14px 16px",
                   borderRadius: 12,
                   border: "1px solid rgba(183,255,213,0.78)",
-                  background: "linear-gradient(135deg, #f3dfa8, #c49a45)",
-                  color: "#17130a",
+                  background: "linear-gradient(135deg, #8affb4, #39d978 55%, #16a34a)",
+                  color: "#03140a",
                   fontSize: 14,
                   fontWeight: 900,
                   letterSpacing: 1.4,
                   cursor: accessLoading ? "wait" : "pointer",
                   opacity: accessLoading || accessCode.trim() === "" ? 0.6 : 1,
-                  boxShadow: "0 8px 28px rgba(196,154,69,0.24), 0 0 26px rgba(57,255,136,0.16)",
+                  boxShadow: "0 10px 30px rgba(22,163,74,0.25), 0 0 28px rgba(57,255,136,0.22)",
                 }}
               >
                 {accessLoading ? t("verifying") : t("enter")}
@@ -1646,7 +1650,7 @@ export default function Home() {
                 color: "#8f99a8",
               }}
             >
-              <span style={{ color: GOLD }}>KL</span> · XAU/USD
+              <span style={{ color: C.green, textShadow: "0 0 12px rgba(57,255,136,0.4)" }}>KL</span> · ENCRYPTED GATE · XAU/USD
             </div>
           </section>
         </div>
