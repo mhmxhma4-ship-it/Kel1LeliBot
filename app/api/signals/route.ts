@@ -47,72 +47,35 @@ function resolveGoldSymbol(rows: any[]): any | null {
     valid.find((item) => /^GOLD(?:[._-].*|[A-Z0-9]*)$/i.test(symbolNameOf(item))) ?? null;
 }
 
-type MT5GoldQuote = {
+type GoldLiveQuote = {
   price: number;
-  bid: number;
-  ask: number;
-  symbol: string;
   updatedAt: string;
 };
 
-async function fetchMT5GoldQuote(terminalId: string): Promise<MT5GoldQuote> {
-  const symbolRows: any[] = [];
-  for (const candidate of ["XAUUSD", "XAUUSD.s", "GOLD"]) {
-    try {
-      const response = await metaRpc("/SymbolParamsMany", { symbolName: candidate }, terminalId);
-      symbolRows.push(...collectSymbolRows(response));
-    } catch {
-      // Continue: brokers use different names for the same gold instrument.
-    }
+async function fetchGoldApiPrice(): Promise<GoldLiveQuote> {
+  const response = await fetch("https://api.gold-api.com/price/XAU", {
+    method: "GET",
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gold API returned HTTP ${response.status}.`);
   }
 
-  if (!resolveGoldSymbol(symbolRows)) {
-    const inventory = await metaRpc("/SymbolParamsMany", {}, terminalId);
-    symbolRows.push(...collectSymbolRows(inventory));
+  const data = await response.json();
+  const price = Number(data?.price);
+  if (!Number.isFinite(price) || price <= 0) {
+    throw new Error("Gold API returned an invalid XAU price.");
   }
 
-  const symbolInfo = resolveGoldSymbol(symbolRows);
-  if (!symbolInfo || symbolInfo.exist === false) {
-    const available = symbolRows.map(symbolNameOf).filter((name) => /XAU|GOLD/i.test(name)).slice(0, 12);
-    throw new Error(
-      available.length
-        ? `MT5 nuk gjeti nje simbol te vlefshem XAUUSD/GOLD. Simbolet e arit te gjetura: ${available.join(", ")}.`
-        : "MT5 nuk gjeti XAUUSD ose GOLD ne instrumentet e brokerit."
-    );
-  }
-
-  const brokerSymbol = symbolNameOf(symbolInfo);
-  const selected = await metaRpc("/SymbolSelect", { symbol: brokerSymbol, select: true }, terminalId);
-  if (selected?.success === false) {
-    throw new Error(`MT5 nuk arriti te aktivizoje ${brokerSymbol} ne Market Watch.`);
-  }
-
-  const tick = await metaRpc("/SymbolInfoTick", { symbol: brokerSymbol }, terminalId);
-  const bid = Number(tick?.bid ?? tick?.Bid);
-  const ask = Number(tick?.ask ?? tick?.Ask);
-  const tickTime = Number(tick?.time_msc || tick?.timeMsc || tick?.time || tick?.Time || 0);
-  const tickTimeMs = tickTime > 1e12 ? tickTime : tickTime > 0 ? tickTime * 1000 : 0;
-  const rawTickAgeMs = tickTimeMs > 0 ? Date.now() - tickTimeMs : Number.POSITIVE_INFINITY;
-  const brokerClockOffsetMs = Number.isFinite(rawTickAgeMs)
-    ? Math.round(rawTickAgeMs / (15 * 60 * 1000)) * (15 * 60 * 1000)
-    : 0;
-  const tickAgeMs = rawTickAgeMs - brokerClockOffsetMs;
-
-  if (![bid, ask].every(Number.isFinite) || bid <= 0 || ask <= 0 || ask < bid) {
-    throw new Error(`MT5 nuk ktheu Bid/Ask te vlefshem per ${brokerSymbol}.`);
-  }
-  if (!Number.isFinite(tickAgeMs) || tickAgeMs < -5000 || tickAgeMs > 10000) {
-    throw new Error(
-      `Cmimi i MT5 per ${brokerSymbol} eshte i vjeter ose pa timestamp te vlefshem. Mosha: ${Number.isFinite(tickAgeMs) ? Math.round(tickAgeMs / 1000) + "s" : "unknown"}.`
-    );
-  }
-
+  const providerUpdatedAt = data?.updatedAt ? Date.parse(data.updatedAt) : NaN;
   return {
-    price: bid,
-    bid,
-    ask,
-    symbol: brokerSymbol,
-    updatedAt: new Date().toISOString(),
+    price,
+    updatedAt: Number.isFinite(providerUpdatedAt)
+      ? new Date(providerUpdatedAt).toISOString()
+      : new Date().toISOString(),
   };
 }
 
@@ -250,7 +213,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Live quote and OHLC history are fetched from the same user-owned MT5 terminal.
-    const livePrice = await fetchMT5GoldQuote(mt5Connection.terminal_id);
+    const livePrice = await fetchGoldApiPrice();
     const results = await Promise.allSettled(MT5_FRAMES.map(frame =>
       fetchMT5Timeframe(frame,livePrice.symbol,mt5Connection.terminal_id)));
     const candlesByMT5Frame:Record<MT5Frame,Candle[]>={M1:[],M5:[],M15:[],H1:[],H4:[]};
@@ -288,11 +251,11 @@ export async function GET(request: NextRequest) {
 
       ...baseResult,
 
-      // Cmimi live merret direkt nga Bid/Ask e MT5.
+      // Cmimi live merret nga i njejti Gold API si MADARA GOLD.
       price: roundToTwo(displayedPrice),
-      bid: roundToTwo(livePrice.bid),
-      ask: roundToTwo(livePrice.ask),
-      brokerSymbol: livePrice.symbol,
+      bid: null,
+      ask: null,
+      brokerSymbol: "XAU",
 
       signal: strategyResult.signal,
       confidence: strategyResult.confidence,
@@ -318,7 +281,7 @@ export async function GET(request: NextRequest) {
       timeframes: multiTimeframe.timeframes,
       entry: { ...multiTimeframe.entry, signal: strategyResult.signal, price: strategyResult.price, confidence: strategyResult.confidence, reason: strategyResult.reason, timestamp: strategyResult.timestamp },
 
-      priceSource: "MT5",
+      priceSource: "Gold API (api.gold-api.com)",
       livePriceUpdatedAt: livePrice.updatedAt,
 
       smc: {
