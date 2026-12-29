@@ -665,7 +665,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
   const entry = c5.close;
   const sl = direction ? roundPrice(entry - direction * distance) : null;
   const tp1 = direction ? roundPrice(entry + direction * distance) : null;
-  const dynamicRewardMultiple = confidence >= 88 && momentumScore >= 82 ? 2.5 : confidence >= 78 && momentumScore >= 65 ? 2 : 1.5;
+  const dynamicRewardMultiple = 3;
   const tp2 = direction ? roundPrice(entry + direction * distance * dynamicRewardMultiple) : null;
 
   return {
@@ -677,7 +677,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     takeProfit1: tp1,
     takeProfit2: tp2,
     takeProfit: tp2,
-    riskReward: direction ? 2 : 0,
+    riskReward: direction ? 3 : 0,
     rsi: roundIndicator(a5.rsi[n5]),
     ema9: roundIndicator(m9),
     ema21: roundIndicator(m21),
@@ -686,7 +686,7 @@ export function analyzeHybridStrategy(input: HybridStrategyInput): StrategyResul
     atr: roundIndicator(atr),
     reason: signal === "WAIT"
       ? setup
-      : `${signal}: ${setup}; H1/M15 kontekst; momentum ${momentumScore}/100; SL=1.5 ATR, TP1=1R, TP2=${dynamicRewardMultiple}R.`,
+      : `${signal}: ${setup}; H1/M15 kontekst; momentum ${momentumScore}/100; SL=1.5 ATR, TP1=1R, TP2=3R.`,
     timestamp: c5.datetime,
     signalAt: (_index: number) => signal,
     marketContext,
