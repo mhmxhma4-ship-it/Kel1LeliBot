@@ -58,6 +58,8 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [target, setTarget] = useState("10");
   const [lotSize, setLotSize] = useState("0.01");
   const [mode, setMode] = useState<"per_position" | "total">("per_position");
+  const [settingsSaved, setSettingsSaved] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [autoTrading, setAutoTrading] = useState(false);
   const [reentryAfterTicket, setReentryAfterTicket] = useState<number | null>(null);
@@ -74,6 +76,23 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const livePositionsBusyRef = useRef(false);
   const tradeBusyRef = useRef(false);
   const lastTradeCandleRef = useRef("");
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("kelilelibot.mt5-autoclose-settings.v1");
+      if (raw) {
+        const saved = JSON.parse(raw) as { target?: unknown; lotSize?: unknown; mode?: unknown };
+        if (typeof saved.target === "string" && Number.isFinite(Number(saved.target)) && Number(saved.target) > 0) setTarget(saved.target);
+        if (typeof saved.lotSize === "string" && Number.isFinite(Number(saved.lotSize)) && Number(saved.lotSize) >= 0.01 && Number(saved.lotSize) <= 100) setLotSize(saved.lotSize);
+        if (saved.mode === "per_position" || saved.mode === "total") setMode(saved.mode);
+        setSettingsSaved(true);
+      }
+    } catch {
+      setSettingsSaved(false);
+    } finally {
+      setSettingsLoaded(true);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -260,6 +279,26 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     };
   }, [connected]);
 
+  const saveSettings = () => {
+    const profitAmount = Number(target);
+    const volumeAmount = Number(lotSize);
+    if (!Number.isFinite(profitAmount) || profitAmount < 0.01 || profitAmount > 1000000) {
+      setTradeMessage("Profit Target duhet te jete nga 0.01 deri ne 1,000,000.");
+      return;
+    }
+    if (!Number.isFinite(volumeAmount) || volumeAmount < 0.01 || volumeAmount > 100) {
+      setTradeMessage("Lot Size duhet te jete nga 0.01 deri ne 100.");
+      return;
+    }
+    try {
+      window.localStorage.setItem("kelilelibot.mt5-autoclose-settings.v1", JSON.stringify({ target, lotSize, mode }));
+      setSettingsSaved(true);
+      setTradeMessage("Cilësimet u ruajten ne kete pajisje dhe do te rikthehen kur te hapesh faqen perseri.");
+    } catch {
+      setTradeMessage("Nuk u ruajten cilësimet. Kontrollo lejen e ruajtjes ne browser.");
+    }
+  };
+
   const connect = async () => {
     setEnabled(false);
     await checkMT5(false);
@@ -426,15 +465,15 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10, marginTop: 15 }}>
         <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           PROFIT TARGET ({currency})
-          <input type="number" min="0.01" max="1000000" step="0.01" value={target} onChange={(e) => setTarget(e.target.value)} style={{ ...field, marginTop: 7 }} disabled={enabled} />
+          <input type="number" min="0.01" max="1000000" step="0.01" value={target} onChange={(e) => { setTarget(e.target.value); setSettingsSaved(false); }} style={{ ...field, marginTop: 7 }} disabled={enabled} />
         </label>
         <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           LOT SIZE
-          <input type="number" min="0.01" max="100" step="0.01" value={lotSize} onChange={(e) => setLotSize(e.target.value)} style={{ ...field, marginTop: 7 }} disabled={autoTrading} />
+          <input type="number" min="0.01" max="100" step="0.01" value={lotSize} onChange={(e) => { setLotSize(e.target.value); setSettingsSaved(false); }} style={{ ...field, marginTop: 7 }} disabled={autoTrading} />
         </label>
         <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           CLOSE MODE
-          <select value={mode} onChange={(e) => setMode(e.target.value as "per_position" | "total")} style={{ ...field, marginTop: 7 }} disabled={enabled}>
+          <select value={mode} onChange={(e) => { setMode(e.target.value as "per_position" | "total"); setSettingsSaved(false); }} style={{ ...field, marginTop: 7 }} disabled={enabled}>
             <option value="per_position">Per position</option>
             <option value="total">All positions together</option>
           </select>
@@ -442,6 +481,9 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
+        <button type="button" onClick={saveSettings} disabled={!settingsLoaded} style={{ ...action, background: settingsSaved ? "rgba(57,255,136,.18)" : "#030906", borderColor: settingsSaved ? "#42e6a4" : "rgba(57,255,136,.55)", color: "#b7ffd5" }}>
+          {settingsSaved ? "SAVED ✓" : "SAVE SETTINGS"}
+        </button>
         <button type="button" onClick={() => void connect()} disabled={connectionBusy} style={{ ...action, background: "#030906", borderColor: "rgba(57,255,136,.55)", color: "#b7ffd5", opacity: 1, boxShadow: "none" }}>{busy ? "REFRESHING..." : "CONNECT / REFRESH MT5"}</button>
         <button type="button" onClick={() => void toggleAutoClose()} disabled={connectionBusy || (!connected && !enabled)} style={{ ...action, background: enabled ? "linear-gradient(145deg, #30240d, #090909)" : "#030906", borderColor: enabled ? "#b7ffd5" : "rgba(57,255,136,.55)", color: "#b7ffd5", boxShadow: enabled ? "0 0 0 1px rgba(57,255,136,.18), 0 0 14px rgba(57,255,136,.12)" : "none" }}>
           {enabled ? "STOP AUTO CLOSE" : "START AUTO CLOSE"}
