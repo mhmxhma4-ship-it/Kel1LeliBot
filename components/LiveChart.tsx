@@ -74,7 +74,7 @@ export default function LiveChart({
     setLoading(true);
     loadCandles();
 
-    const timer = window.setInterval(loadCandles, 60000);
+    const timer = window.setInterval(loadCandles, 500);
 
     return () => window.clearInterval(timer);
   }, [loadCandles]);
