@@ -13,7 +13,10 @@ function config() {
 }
 async function db(accessId: string, method: "GET" | "POST", body?: unknown) {
   const { url, key } = config();
-  const response = await fetch(`${url}/rest/v1/mt5_automation_settings?access_code_id=eq.${encodeURIComponent(accessId)}`, {
+  const path = method === "GET"
+    ? `mt5_automation_settings?access_code_id=eq.${encodeURIComponent(accessId)}`
+    : "mt5_automation_settings?on_conflict=access_code_id";
+  const response = await fetch(`${url}/rest/v1/${path}`, {
     method,
     headers: {
       apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json",
