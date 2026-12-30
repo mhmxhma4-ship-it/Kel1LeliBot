@@ -41,6 +41,18 @@ const money = (value: unknown, currency = "USD") => {
   }).format(n);
 };
 
+type SmartTargetResult = {
+  targetMode: "SMART" | "MANUAL";
+  estimatedGrossTargetUsd: number;
+  takeProfit: number;
+  stopLoss: number;
+  rewardMultiple: number | null;
+  volume: number;
+  price: number;
+  signal: string;
+  ticket?: number | null;
+};
+
 type SignalInput = {
   signal?: string;
   latestCandleAt?: string;
@@ -68,6 +80,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [reentryAfterTicket, setReentryAfterTicket] = useState<number | null>(null);
   const [reentryReadyAt, setReentryReadyAt] = useState<number | null>(null);
   const [tradeMessage, setTradeMessage] = useState("Auto Trading eshte i ndalur.");
+  const [lastSmartTargetResult, setLastSmartTargetResult] = useState<SmartTargetResult | null>(null);
   const [message, setMessage] = useState("Lidhja MetaRPC kontrollon llogarine MT5 dhe pozicionet e KeliLeliBot.");
   const [lastCheck, setLastCheck] = useState("");
   const [liveUpdatedAt, setLiveUpdatedAt] = useState("");
@@ -229,6 +242,19 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || `HTTP ${response.status}`);
+      if (data.placed === true && Number.isFinite(Number(data.estimatedGrossTargetUsd)) && Number.isFinite(Number(data.takeProfit))) {
+        setLastSmartTargetResult({
+          targetMode: data.targetMode === "SMART" ? "SMART" : "MANUAL",
+          estimatedGrossTargetUsd: Number(data.estimatedGrossTargetUsd),
+          takeProfit: Number(data.takeProfit),
+          stopLoss: Number(data.stopLoss),
+          rewardMultiple: Number.isFinite(Number(data.rewardMultiple)) ? Number(data.rewardMultiple) : null,
+          volume: Number(data.volume ?? lotSize),
+          price: Number(data.price ?? 0),
+          signal: String(data.signal ?? direction),
+          ticket: data.ticket == null ? null : Number(data.ticket),
+        });
+      }
       if (data.duplicate !== true) {
         setTradeMessage(data.message || "Kontrolli i sinjalit u krye.");
       }
@@ -565,6 +591,22 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       <div role="status" aria-live="polite" style={{ marginTop: 8, padding: 11, borderRadius: 10, background: "rgba(0,0,0,.2)", color: autoTrading ? "#42e6a4" : "#a8c9b5", fontSize: 11, lineHeight: 1.55, overflowWrap: "anywhere" }}>
         {tradeMessage}
       </div>
+
+      {lastSmartTargetResult && (
+        <div style={{ marginTop: 10, padding: 14, borderRadius: 12, border: "1px solid rgba(57,255,136,.42)", background: "linear-gradient(145deg, rgba(6,32,18,.96), rgba(3,9,6,.96))" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <strong style={{ color: "#b7ffd5", fontSize: 11, letterSpacing: 1 }}>LAST EXECUTED {lastSmartTargetResult.targetMode === "SMART" ? "SMART TARGET" : "PROFIT TARGET"}</strong>
+            <span style={{ color: "#42e6a4", fontSize: 10, fontWeight: 900 }}>{lastSmartTargetResult.signal} {lastSmartTargetResult.ticket ? `· #${lastSmartTargetResult.ticket}` : ""}</span>
+          </div>
+          <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 9 }}>
+            <div><div style={{ color: "#8e9aab", fontSize: 9 }}>ESTIMATED GROSS PROFIT AT TP</div><div style={{ color: "#42e6a4", fontSize: 20, fontWeight: 950, marginTop: 3 }}>{money(lastSmartTargetResult.estimatedGrossTargetUsd)}</div></div>
+            <div><div style={{ color: "#8e9aab", fontSize: 9 }}>TAKE PROFIT PRICE</div><div style={{ color: "#fff", fontSize: 15, fontWeight: 850, marginTop: 5 }}>{lastSmartTargetResult.takeProfit}</div></div>
+            <div><div style={{ color: "#8e9aab", fontSize: 9 }}>STOP LOSS PRICE</div><div style={{ color: "#fff", fontSize: 15, fontWeight: 850, marginTop: 5 }}>{lastSmartTargetResult.stopLoss}</div></div>
+            <div><div style={{ color: "#8e9aab", fontSize: 9 }}>LOT / REWARD</div><div style={{ color: "#fff", fontSize: 15, fontWeight: 850, marginTop: 5 }}>{lastSmartTargetResult.volume} lot{lastSmartTargetResult.rewardMultiple ? ` · ${lastSmartTargetResult.rewardMultiple}R` : ""}</div></div>
+          </div>
+          <div style={{ color: "#8e9aab", fontSize: 9, marginTop: 9 }}>Vleresim bruto nese cmimi arrin TP; spread, komisioni dhe swap mund ta ulin fitimin real. Nuk eshte fitim i garantuar.</div>
+        </div>
+      )}
 
       <div style={{ marginTop: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
