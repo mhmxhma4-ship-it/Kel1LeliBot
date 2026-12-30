@@ -948,6 +948,7 @@ export default function Home() {
   const [timeLeft, setTimeLeft] = useState("");
 
   const [signal, setSignal] = useState<Data | null>(null);
+  const [signalHistory, setSignalHistory] = useState<Data[]>([]);
   const lastActionableSignalRef = useRef<Data | null>(null);
   const [liveQuote, setLiveQuote] = useState<Data | null>(null);
   const [backtest, setBacktest] = useState<Data | null>(null);
@@ -1054,6 +1055,7 @@ export default function Home() {
         throw new Error(data?.error || `HTTP ${response.status}`);
       }
 
+      setSignalHistory(Array.isArray(data?.signalHistory) ? data.signalHistory : []);
       const incomingDirection = String(data?.signal ?? data?.action ?? "").toUpperCase();
       const isActionable = incomingDirection === "BUY" || incomingDirection === "SELL";
 
@@ -2873,6 +2875,59 @@ export default function Home() {
                   selectedZone
                 )}
               </div>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 22 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+              <div>
+                <div style={label}>LIVE SIGNAL TRACKER</div>
+                <h3 style={{ margin: "6px 0 0", fontSize: 16, fontWeight: 850 }}>10 MOST RECENT SIGNALS</h3>
+              </div>
+              <span style={{ color: C.muted, fontSize: 10 }}>Auto-updated · newest first</span>
+            </div>
+            <div style={{ width: "100%", overflowX: "auto", borderRadius: 12, border: "1px solid rgba(57,255,136,0.16)" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
+                <thead>
+                  <tr>
+                    {["TIME", "DIRECTION", "ENTRY", "TAKE PROFIT", "STOP LOSS", "CONFIDENCE", "RESULT"].map((heading) => (
+                      <th key={heading} style={thStyle}>{heading}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {signalHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ ...tdStyle, textAlign: "center", padding: "25px 10px", color: C.muted }}>
+                        No signals recorded yet. New BUY/SELL signals will appear here.
+                      </td>
+                    </tr>
+                  ) : signalHistory.slice(0, 10).map((item, index) => {
+                    const direction = String(item.direction || "").toUpperCase();
+                    const status = String(item.status || "PENDING").toUpperCase();
+                    const statusColor = status === "CORRECT" ? C.green : status === "INCORRECT" ? C.red : C.gold2;
+                    const priceText = (value: unknown) => Number.isFinite(Number(value)) ? Number(value).toFixed(2) : "—";
+                    return (
+                      <tr key={item.id || index}>
+                        <td style={{ ...tdStyle, color: C.muted, whiteSpace: "nowrap" }}>{dateInZone(item.signal_time, selectedZone)}</td>
+                        <td style={{ ...tdStyle, color: direction === "BUY" ? C.green : C.red, fontWeight: 850 }}>{direction}</td>
+                        <td style={{ ...tdStyle, fontVariantNumeric: "tabular-nums" }}>{priceText(item.entry_price)}</td>
+                        <td style={{ ...tdStyle, color: C.green, fontVariantNumeric: "tabular-nums" }}>{priceText(item.take_profit)}</td>
+                        <td style={{ ...tdStyle, color: C.red, fontVariantNumeric: "tabular-nums" }}>{priceText(item.stop_loss)}</td>
+                        <td style={tdStyle}>{Number.isFinite(Number(item.confidence)) ? `${Math.round(Number(item.confidence))}%` : "—"}</td>
+                        <td style={tdStyle}>
+                          <span style={{ color: statusColor, fontWeight: 900, fontSize: 10, letterSpacing: 0.6 }}>
+                            {status === "PENDING" ? "PENDING" : status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ marginTop: 9, color: C.muted, fontSize: 10, lineHeight: 1.5 }}>
+              CORRECT = cmimi prek Take Profit para Stop Loss. INCORRECT = cmimi prek Stop Loss para Take Profit. PENDING = sinjali ende nuk ka prekur asnje nivel.
             </div>
           </div>
         </section>
