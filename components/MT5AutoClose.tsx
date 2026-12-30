@@ -48,6 +48,7 @@ type SignalInput = {
   stopLoss?: number | null;
   takeProfit?: number | null;
   atr?: number | null;
+  marketContext?: Record<string, unknown> | null;
 };
 
 export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }) {
@@ -125,7 +126,8 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       method: "POST", cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        ...next, target_profit: Number(target), lot_size: Number(lotSize), close_mode: mode
+        ...next, target_profit: Number(target), lot_size: Number(lotSize), close_mode: mode,
+        smart_target: smartTarget, manual_target_rr: Number(manualTargetRR)
       }),
     });
     const data = await response.json();
@@ -221,6 +223,9 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           takeProfit: signal?.takeProfit,
           atr: signal?.atr,
           volume: Number(lotSize),
+          smartTarget,
+          manualTargetRR: Number(manualTargetRR),
+          marketContext: signal?.marketContext ?? {},
           reentryAfterTicket,
         }),
       });
@@ -329,12 +334,28 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       setTradeMessage("Lot Size duhet te jete nga 0.01 deri ne 100.");
       return;
     }
+    const rrAmount = Number(manualTargetRR);
+    if (!smartTarget && (!Number.isFinite(rrAmount) || rrAmount < 0.5 || rrAmount > 5)) {
+      setTradeMessage("Manual Target duhet te jete nga 0.5R deri ne 5R.");
+      return;
+    }
     try {
-      window.localStorage.setItem("kelilelibot.mt5-autoclose-settings.v1", JSON.stringify({ target, lotSize, mode }));
+      const response = await fetch("/api/mt5/automation", {
+        method: "POST", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          auto_close: enabled, auto_trading: autoTrading, target_profit: profitAmount,
+          lot_size: volumeAmount, close_mode: mode, smart_target: smartTarget,
+          manual_target_rr: rrAmount
+        })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "Nuk u ruajten cilësimet ne Railway.");
+      window.localStorage.setItem("kelilelibot.mt5-autoclose-settings.v1", JSON.stringify({ target, lotSize, mode, smartTarget, manualTargetRR }));
       setSettingsSaved(true);
-      setTradeMessage("Cilësimet u ruajten ne kete pajisje dhe do te rikthehen kur te hapesh faqen perseri.");
-    } catch {
-      setTradeMessage("Nuk u ruajten cilësimet. Kontrollo lejen e ruajtjes ne browser.");
+      setTradeMessage("Cilësimet u ruajten ne Railway.");
+    } catch (error) {
+      setTradeMessage(error instanceof Error ? error.message : "Nuk u ruajten cilësimet.");
     }
   };
 
@@ -513,6 +534,15 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           PROFIT TARGET ({currency})
           <input type="number" min="0.01" max="1000000" step="0.01" value={target} onChange={(e) => { setTarget(e.target.value); setSettingsSaved(false); }} style={{ ...field, marginTop: 7 }} disabled={enabled} />
+        </label>
+        <label style={{ display: "flex", alignItems: "center", gap: 9, color: "#d6dbe5", fontSize: 11, fontWeight: 800, padding: 10, border: "1px solid rgba(57,255,136,.22)", borderRadius: 10 }}>
+          <input type="checkbox" checked={smartTarget} onChange={(e) => { setSmartTarget(e.target.checked); setSettingsSaved(false); }} disabled={autoTrading} />
+          SMART TARGET PROFIT
+          <span style={{ color: "#8e9aab", fontSize: 10, fontWeight: 500 }}>Auto TP sipas forces se sinjalit</span>
+        </label>
+        <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
+          MANUAL TARGET (R)
+          <input type="number" min="0.5" max="5" step="0.1" value={manualTargetRR} onChange={(e) => { setManualTargetRR(e.target.value); setSettingsSaved(false); }} style={{ ...field, marginTop: 7 }} disabled={smartTarget || autoTrading} />
         </label>
         <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           LOT SIZE
