@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   try {
     const rows = await db(accessId, "GET");
     return NextResponse.json({ success: true, settings: rows[0] ?? {
-      auto_close: false, auto_trading: false, target_profit: 0.10, lot_size: 0.01, close_mode: "per_position", smart_target: false, manual_target_rr: 3
+      auto_close: false, auto_trading: false, target_profit: 0.10, lot_size: 0.01, close_mode: "per_position", smart_target: false, manual_target_rr: 3, manual_trade_target_usd: 0.05
     } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json({ success: false, error: error instanceof Error ? error.message : "Could not load settings." }, { status: 503 });
@@ -55,9 +55,11 @@ export async function POST(request: NextRequest) {
   const mode = body?.close_mode === "total" ? "total" : "per_position";
   const smartTarget = body?.smart_target === true;
   const manualTargetRR = Number(body?.manual_target_rr ?? 3);
+  const manualTradeTargetUsd = Number(body?.manual_trade_target_usd ?? 0.05);
   if (!Number.isFinite(target) || target <= 0 || target > 1000000 ||
       !Number.isFinite(lot) || lot < 0.01 || lot > 100 ||
-      !Number.isFinite(manualTargetRR) || manualTargetRR < 0.5 || manualTargetRR > 5) {
+      !Number.isFinite(manualTargetRR) || manualTargetRR < 0.5 || manualTargetRR > 5 ||
+      !Number.isFinite(manualTradeTargetUsd) || manualTradeTargetUsd <= 0 || manualTradeTargetUsd > 1000000) {
     return NextResponse.json({ success: false, error: "Target ose lot size nuk eshte valid." }, { status: 400 });
   }
   try {
@@ -68,7 +70,7 @@ export async function POST(request: NextRequest) {
     const rows = await db(accessId, "POST", {
       access_code_id: accessId, auto_close: autoClose, auto_trading: autoTrading,
       target_profit: target, lot_size: lot, close_mode: mode, smart_target: smartTarget,
-      manual_target_rr: manualTargetRR, updated_at: new Date().toISOString()
+      manual_target_rr: manualTargetRR, manual_trade_target_usd: manualTradeTargetUsd, updated_at: new Date().toISOString()
     });
     return NextResponse.json({ success: true, settings: rows[0] });
   } catch (error) {
