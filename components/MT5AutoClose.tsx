@@ -133,7 +133,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error(data.error || "Nuk u ruajt aktivizimi ne Railway.");
     setBackgroundManaged(true);
-  }, [target, lotSize, mode]);
+  }, [target, lotSize, mode, smartTarget, manualTargetRR]);
 
   useEffect(() => {
     let active = true;
