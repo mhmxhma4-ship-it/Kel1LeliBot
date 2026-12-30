@@ -32,7 +32,7 @@ function roundToTwo(
   return Number(value.toFixed(2));
 }
 
-function hasValidSession(request: NextRequest): boolean {
+function getSessionAccessId(request: NextRequest): string | null {
   const token = request.cookies.get(COOKIE_NAME)?.value;
   const secret = process.env.ACCESS_ADMIN_SECRET;
 
@@ -60,19 +60,85 @@ function hasValidSession(request: NextRequest): boolean {
       Buffer.from(payload, "base64url").toString("utf8")
     );
 
-    if (session.access !== true) return false;
+    if (session.access !== true || typeof session.accessId !== "string") return null;
 
     if (
       session.expiresAt &&
       Date.parse(session.expiresAt) <= Date.now()
     ) {
-      return false;
+      return null;
     }
 
-    return true;
+    return session.accessId;
   } catch {
-    return false;
+    return null;
   }
+}
+
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\\/+$/, "");
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const SIGNAL_HISTORY_FIELDS = "id,direction,entry_price,take_profit,stop_loss,confidence,signal_time,status,resolved_at,outcome_price";
+
+async function signalHistoryRequest(path: string, init: RequestInit = {}) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) throw new Error("Supabase signal history is not configured.");
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...init,
+    cache: "no-store",
+    headers: {
+      apikey: SUPABASE_SERVICE_KEY,
+      Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+      "Content-Type": "application/json",
+      ...init.headers,
+    },
+  });
+  if (!response.ok) throw new Error(`Signal history database HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  return response;
+}
+
+async function syncSignalHistory(accessId: string, signalData: any, currentPrice: number) {
+  const base = `signal_history?access_code_id=eq.${encodeURIComponent(accessId)}`;
+  const pendingResponse = await signalHistoryRequest(`${base}&status=eq.PENDING&select=${SIGNAL_HISTORY_FIELDS}&order=signal_time.desc&limit=10`);
+  const pending = await pendingResponse.json();
+  for (const item of pending as any[]) {
+    const direction = String(item.direction || "").toUpperCase();
+    const tp = Number(item.take_profit);
+    const sl = Number(item.stop_loss);
+    if (!Number.isFinite(tp) || !Number.isFinite(sl)) continue;
+    const hitTp = direction === "BUY" ? currentPrice >= tp : currentPrice <= tp;
+    const hitSl = direction === "BUY" ? currentPrice <= sl : currentPrice >= sl;
+    if (!hitTp && !hitSl) continue;
+    const status = hitTp ? "CORRECT" : "INCORRECT";
+    await signalHistoryRequest(`signal_history?id=eq.${encodeURIComponent(item.id)}&status=eq.PENDING`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ status, resolved_at: new Date().toISOString(), outcome_price: currentPrice }),
+    });
+  }
+
+  const direction = String(signalData?.signal || "").toUpperCase();
+  const candleAt = signalData?.latestCandleAt;
+  const entry = Number(signalData?.entry?.price ?? signalData?.price);
+  const tp = Number(signalData?.takeProfit);
+  const sl = Number(signalData?.stopLoss);
+  if ((direction === "BUY" || direction === "SELL") && candleAt && [entry, tp, sl].every(Number.isFinite)) {
+    await signalHistoryRequest("signal_history?on_conflict=access_code_id,latest_candle_at,direction", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify({
+        access_code_id: accessId,
+        symbol: "XAUUSD",
+        direction,
+        entry_price: entry,
+        take_profit: tp,
+        stop_loss: sl,
+        confidence: Number.isFinite(Number(signalData.confidence)) ? Number(signalData.confidence) : null,
+        latest_candle_at: candleAt,
+      }),
+    });
+  }
+
+  const latestResponse = await signalHistoryRequest(`${base}&select=${SIGNAL_HISTORY_FIELDS}&order=signal_time.desc&limit=10`);
+  return latestResponse.json();
 }
 
 /* BIQUOTE CLOSED OHLC */
@@ -103,7 +169,8 @@ function toSMCCandles(c:Candle[]):SMCCandle[]{return c.map(x=>({time:Date.parse(
 ---------------------------------- */
 
 export async function GET(request: NextRequest) {
-  if (!hasValidSession(request)) {
+  const accessId = getSessionAccessId(request);
+  if (!accessId) {
     return NextResponse.json(
       {
         error:
@@ -200,6 +267,13 @@ export async function GET(request: NextRequest) {
       latestCandleAt,
     };
 
+    let signalHistory: any[] = [];
+    try {
+      signalHistory = await syncSignalHistory(accessId, responseData, livePrice.price);
+    } catch (historyError) {
+      console.error("Signal history update failed:", historyError);
+    }
+
     if (strategyResult.signal === "BUY" || strategyResult.signal === "SELL" || strategyResult.signal === "WAIT") {
       try {
         await notifyOnSignalTransition({
@@ -213,7 +287,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json(responseData, {
+    return NextResponse.json({ ...responseData, signalHistory }, {
       headers: {
         "Cache-Control":
           "no-store, no-cache, must-revalidate, proxy-revalidate",
