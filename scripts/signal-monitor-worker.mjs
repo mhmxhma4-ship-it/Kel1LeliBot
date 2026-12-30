@@ -35,7 +35,7 @@ async function api(path, accessId, init = {}) {
   return data;
 }
 async function loadActiveSettings() {
-  const response = await fetch(`${supabaseUrl}/rest/v1/mt5_automation_settings?select=access_code_id,auto_close,auto_trading,target_profit,lot_size,close_mode&or=(auto_close.eq.true,auto_trading.eq.true)`, {
+  const response = await fetch(`${supabaseUrl}/rest/v1/mt5_automation_settings?select=access_code_id,auto_close,auto_trading,target_profit,lot_size,close_mode,smart_target,manual_target_rr&or=(auto_close.eq.true,auto_trading.eq.true)`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }, cache: "no-store"
   });
   if (!response.ok) throw new Error(`Settings query failed: HTTP ${response.status}`);
@@ -63,6 +63,9 @@ async function runAccount(settings) {
           confidence: signals.confidence, stopLoss: signals.stopLoss,
           takeProfit: signals.takeProfit, atr: signals.atr,
           volume: Number(settings.lot_size),
+          smartTarget: settings.smart_target === true,
+          manualTargetRR: Number(settings.manual_target_rr ?? 3),
+          marketContext: signals.marketContext || {},
           ...(closedBot ? { reentryAfterTicket: closedBot.ticket } : {})
         })
       });
