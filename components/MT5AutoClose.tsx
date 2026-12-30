@@ -58,6 +58,8 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [target, setTarget] = useState("0.10");
   const [lotSize, setLotSize] = useState("0.01");
   const [mode, setMode] = useState<"per_position" | "total">("per_position");
+  const [smartTarget, setSmartTarget] = useState(false);
+  const [manualTargetRR, setManualTargetRR] = useState("3");
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -107,6 +109,8 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         if (settings.target_profit != null) setTarget(String(settings.target_profit));
         if (settings.lot_size != null) setLotSize(String(settings.lot_size));
         if (settings.close_mode === "total" || settings.close_mode === "per_position") setMode(settings.close_mode);
+        setSmartTarget(settings.smart_target === true);
+        if (settings.manual_target_rr != null) setManualTargetRR(String(settings.manual_target_rr));
         setBackgroundManaged(true);
         setMessage("Gjendja e Auto Close / Auto Trading u rikthye nga Railway.");
       })
@@ -244,7 +248,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     } finally {
       tradeBusyRef.current = false;
     }
-  }, [backgroundManaged, autoTrading, signal, lotSize, reentryAfterTicket, reentryReadyAt]);
+  }, [backgroundManaged, autoTrading, signal, lotSize, smartTarget, manualTargetRR, reentryAfterTicket, reentryReadyAt]);
 
   useEffect(() => {
     if (backgroundManaged || !autoTrading || reentryAfterTicket === null || reentryReadyAt === null) return;
@@ -314,7 +318,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     };
   }, [connected]);
 
-  const saveSettings = () => {
+  const saveSettings = async () => {
     const profitAmount = Number(target);
     const volumeAmount = Number(lotSize);
     if (!Number.isFinite(profitAmount) || profitAmount < 0.01 || profitAmount > 1000000) {
