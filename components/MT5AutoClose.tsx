@@ -335,7 +335,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     };
 
     void refreshLivePositions();
-    const timer = window.setInterval(() => void refreshLivePositions(), 500);
+    const timer = window.setInterval(() => void refreshLivePositions(), 3000);
     const onVisibility = () => {
       if (document.visibilityState === "visible") void refreshLivePositions();
     };
