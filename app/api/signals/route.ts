@@ -78,6 +78,7 @@ function getSessionAccessId(request: NextRequest): string | null {
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const SIGNAL_HISTORY_FIELDS = "id,direction,entry_price,take_profit,stop_loss,confidence,signal_time,status,resolved_at,outcome_price";
+const signalHistoryCache = new Map<string, { at: number; rows: any[] }>();
 
 async function signalHistoryRequest(path: string, init: RequestInit = {}) {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) throw new Error("Supabase signal history is not configured.");
@@ -96,6 +97,8 @@ async function signalHistoryRequest(path: string, init: RequestInit = {}) {
 }
 
 async function syncSignalHistory(accessId: string, signalData: any, currentPrice: number) {
+  const cached = signalHistoryCache.get(accessId);
+  if (cached && Date.now() - cached.at < 1000) return cached.rows;
   const base = `signal_history?access_code_id=eq.${encodeURIComponent(accessId)}`;
   const pendingResponse = await signalHistoryRequest(`${base}&status=eq.PENDING&select=${SIGNAL_HISTORY_FIELDS}&order=signal_time.desc&limit=10`);
   const pending = await pendingResponse.json();
@@ -138,7 +141,9 @@ async function syncSignalHistory(accessId: string, signalData: any, currentPrice
   }
 
   const latestResponse = await signalHistoryRequest(`${base}&select=${SIGNAL_HISTORY_FIELDS}&order=signal_time.desc&limit=10`);
-  return latestResponse.json();
+  const rows = await latestResponse.json();
+  signalHistoryCache.set(accessId, { at: Date.now(), rows });
+  return rows;
 }
 
 /* BIQUOTE CLOSED OHLC */
