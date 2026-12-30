@@ -60,7 +60,6 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
   const [lotSize, setLotSize] = useState("0.01");
   const [mode, setMode] = useState<"per_position" | "total">("per_position");
   const [smartTarget, setSmartTarget] = useState(false);
-  const [manualTradeTargetUsd, setManualTradeTargetUsd] = useState("0.05");
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -111,7 +110,6 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         if (settings.lot_size != null) setLotSize(String(settings.lot_size));
         if (settings.close_mode === "total" || settings.close_mode === "per_position") setMode(settings.close_mode);
         setSmartTarget(settings.smart_target === true);
-        if (settings.manual_trade_target_usd != null) setManualTradeTargetUsd(String(settings.manual_trade_target_usd));
         setBackgroundManaged(true);
         setMessage("Gjendja e Auto Close / Auto Trading u rikthye nga Railway.");
       })
@@ -127,13 +125,13 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...next, target_profit: Number(target), lot_size: Number(lotSize), close_mode: mode,
-        smart_target: smartTarget, manual_target_rr: 3, manual_trade_target_usd: Number(manualTradeTargetUsd)
+        smart_target: smartTarget, manual_target_rr: 3, manual_trade_target_usd: 0.05
       }),
     });
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error(data.error || "Nuk u ruajt aktivizimi ne Railway.");
     setBackgroundManaged(true);
-  }, [target, lotSize, mode, smartTarget, manualTradeTargetUsd]);
+  }, [target, lotSize, mode, smartTarget]);
 
   useEffect(() => {
     let active = true;
@@ -224,7 +222,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           atr: signal?.atr,
           volume: Number(lotSize),
           smartTarget,
-          manualTargetProfitUsd: Number(manualTradeTargetUsd),
+          manualTargetProfitUsd: 0.05,
           marketContext: signal?.marketContext ?? {},
           reentryAfterTicket,
         }),
@@ -253,7 +251,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
     } finally {
       tradeBusyRef.current = false;
     }
-  }, [backgroundManaged, autoTrading, signal, lotSize, smartTarget, manualTradeTargetUsd, reentryAfterTicket, reentryReadyAt]);
+  }, [backgroundManaged, autoTrading, signal, lotSize, smartTarget, reentryAfterTicket, reentryReadyAt]);
 
   useEffect(() => {
     if (backgroundManaged || !autoTrading || reentryAfterTicket === null || reentryReadyAt === null) return;
@@ -334,11 +332,6 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       setTradeMessage("Lot Size duhet te jete nga 0.01 deri ne 100.");
       return;
     }
-    const manualTradeTarget = Number(manualTradeTargetUsd);
-    if (!smartTarget && (!Number.isFinite(manualTradeTarget) || manualTradeTarget <= 0 || manualTradeTarget > 1000000)) {
-      setTradeMessage("Manual Trade Target duhet te jete me i madh se zero.");
-      return;
-    }
     try {
       const response = await fetch("/api/mt5/automation", {
         method: "POST", cache: "no-store",
@@ -346,12 +339,12 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         body: JSON.stringify({
           auto_close: enabled, auto_trading: autoTrading, target_profit: profitAmount,
           lot_size: volumeAmount, close_mode: mode, smart_target: smartTarget, manual_target_rr: 3,
-          manual_trade_target_usd: manualTradeTarget
+          manual_trade_target_usd: 0.05
         })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || "Nuk u ruajten cilësimet ne Railway.");
-      window.localStorage.setItem("kelilelibot.mt5-autoclose-settings.v1", JSON.stringify({ target, lotSize, mode, smartTarget, manualTradeTargetUsd }));
+      window.localStorage.setItem("kelilelibot.mt5-autoclose-settings.v1", JSON.stringify({ target, lotSize, mode, smartTarget }));
       setSettingsSaved(true);
       setTradeMessage("Cilësimet u ruajten ne Railway.");
     } catch (error) {
@@ -539,10 +532,6 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           <input type="checkbox" checked={smartTarget} onChange={(e) => { setSmartTarget(e.target.checked); setSettingsSaved(false); }} disabled={autoTrading} />
           SMART TARGET PROFIT
           <span style={{ color: "#8e9aab", fontSize: 10, fontWeight: 500 }}>Auto TP sipas forces se sinjalit</span>
-        </label>
-        <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
-          MANUAL TRADE TARGET ({currency})
-          <input type="number" min="0.01" max="1000000" step="0.01" value={manualTradeTargetUsd} onChange={(e) => { setManualTradeTargetUsd(e.target.value); setSettingsSaved(false); }} style={{ ...field, marginTop: 7 }} disabled={smartTarget || autoTrading} />
         </label>
         <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           LOT SIZE
