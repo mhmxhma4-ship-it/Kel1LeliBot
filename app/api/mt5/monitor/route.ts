@@ -8,6 +8,27 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 type Mode = "per_position" | "total";
+
+const CONTRACT_SIZE_CACHE_TTL_MS = 60 * 60 * 1000;
+const contractSizeCache = new Map<string, { value: number; expiresAt: number }>();
+
+async function getCachedContractSize(terminalId: string, symbol: string): Promise<number | null> {
+  const key = `${terminalId}:${symbol}`;
+  const cached = contractSizeCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const response = await metaRpc("/SymbolParamsMany", { symbolName: symbol }, terminalId);
+  const collect = (value: any, depth = 0): number[] => {
+    if (depth > 6 || value == null) return [];
+    if (Array.isArray(value)) return value.flatMap((item) => collect(item, depth + 1));
+    if (typeof value !== "object") return [];
+    const own = getContractSize(value);
+    return [...(own ? [own] : []), ...Object.values(value).flatMap((item) => collect(item, depth + 1))];
+  };
+  const size = collect(response).find((value) => Number.isFinite(value) && value > 0);
+  if (size) contractSizeCache.set(key, { value: size, expiresAt: Date.now() + CONTRACT_SIZE_CACHE_TTL_MS });
+  return size ?? null;
+}
 function jsonError(message: string, status = 400) {
   return NextResponse.json({ success: false, error: message }, { status });
 }
@@ -60,15 +81,7 @@ export async function POST(request: NextRequest) {
       const symbols = [...new Set(managedPositions.map((p: any) => String(p.symbol || "")).filter(Boolean))];
       const contractSizes = new Map<string, number>();
       await Promise.all(symbols.map(async (symbol) => {
-        const response = await metaRpc("/SymbolParamsMany", { symbolName: symbol }, terminalId);
-        const collect = (value: any, depth = 0): number[] => {
-          if (depth > 6 || value == null) return [];
-          if (Array.isArray(value)) return value.flatMap((item) => collect(item, depth + 1));
-          if (typeof value !== "object") return [];
-          const own = getContractSize(value);
-          return [...(own ? [own] : []), ...Object.values(value).flatMap((item) => collect(item, depth + 1))];
-        };
-        const size = collect(response).find((value) => Number.isFinite(value) && value > 0);
+        const size = await getCachedContractSize(terminalId, symbol);
         if (size) contractSizes.set(symbol, size);
       }));
       for (const position of managedPositions) {
