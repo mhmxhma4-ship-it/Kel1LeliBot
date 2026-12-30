@@ -11,6 +11,14 @@ function error(message: string, status = 400) {
   return NextResponse.json({ success: false, connected: false, error: message }, { status });
 }
 
+// A saved GUID can become invalid when MetaRPC expires or recreates a terminal.
+// Treat only this specific condition as a stale connection; other errors must
+// still stop the login flow so we do not bypass real account/position checks.
+function isMissingTerminalError(value: unknown) {
+  const message = value instanceof Error ? value.message : String(value ?? "");
+  return /terminal instance.*guid.*not found|guid:.*not found|terminal.*not found/i.test(message);
+}
+
 function accountPayload(snapshot: Awaited<ReturnType<typeof getMetaRpcSnapshot>>) {
   return {
     success: true,
@@ -46,7 +54,6 @@ async function getLoginSnapshot(terminalId: string) {
   }
   return { account, positions };
 }
-
 
 export async function GET(request: NextRequest) {
   if (!hasValidKeliAccess(request.cookies.get("keli_access")?.value)) {
@@ -94,31 +101,42 @@ export async function POST(request: NextRequest) {
   let newTerminalId = "";
   try {
     const current = await getMT5Connection(accessId);
+    let currentTerminalIsStale = false;
+
     if (current && current.mt5_login === loginText && current.mt5_server.toLowerCase() === server.toLowerCase()) {
-      const currentSnapshot = await getLoginSnapshot(current.terminal_id);
-      if (currentSnapshot.account.terminalConnected) {
-        return NextResponse.json({
-          ...accountPayload(currentSnapshot),
-          message: "Kjo llogari MT5 eshte tashme e lidhur.",
-        });
+      try {
+        const currentSnapshot = await getLoginSnapshot(current.terminal_id);
+        if (currentSnapshot.account.terminalConnected) {
+          return NextResponse.json({
+            ...accountPayload(currentSnapshot),
+            message: "Kjo llogari MT5 eshte tashme e lidhur.",
+          });
+        }
+      } catch (e) {
+        if (!isMissingTerminalError(e)) throw e;
+        currentTerminalIsStale = true;
       }
     }
 
-    if (current) {
-      const oldSnapshot = await getMetaRpcSnapshot(current.terminal_id);
-      if (oldSnapshot.positions.length > 0) {
-        return error("Nuk mund ta nderrosh llogarine: ke pozicione te hapura ne MT5. Mbylli fillimisht.", 409);
+    if (current && !currentTerminalIsStale) {
+      try {
+        const oldSnapshot = await getMetaRpcSnapshot(current.terminal_id);
+        if (oldSnapshot.positions.length > 0) {
+          return error("Nuk mund ta nderrosh llogarine: ke pozicione te hapura ne MT5. Mbylli fillimisht.", 409);
+        }
+      } catch (e) {
+        if (isMissingTerminalError(e)) {
+          currentTerminalIsStale = true;
+        } else {
+          throw e;
+        }
       }
     }
 
-    newTerminalId = await connectMetaRpcAccount({
-      login,
-      password,
-      server,
-    });
+    // If the stored GUID no longer exists, do not block login trying to read
+    // or disconnect it. ConnectEx must create a fresh terminal instance.
+    newTerminalId = await connectMetaRpcAccount({ login, password, server });
 
-    // Confirm the account itself first. A failure in OpenedOrders must not
-    // reject a valid MT5 login; position-dependent trading routes remain strict.
     const rawAccount = await metaRpc("/AccountSummary", {}, newTerminalId);
     const account = {
       login: rawAccount.accountLogin,
@@ -142,9 +160,6 @@ export async function POST(request: NextRequest) {
       return error("Login-i i kthyer nga MT5 nuk perputhet me llogarine e kerkuar.", 409);
     }
 
-    // Position list is supplementary for the login screen. If unavailable,
-    // keep the account connected; Auto Close/Trading still require a valid
-    // full snapshot and will fail closed rather than trade without positions.
     let positions: Awaited<ReturnType<typeof getMetaRpcSnapshot>>["positions"] = [];
     try {
       positions = (await getMetaRpcSnapshot(newTerminalId)).positions;
@@ -161,7 +176,7 @@ export async function POST(request: NextRequest) {
       connected_at: new Date().toISOString(),
     });
 
-    if (current && current.terminal_id !== newTerminalId) {
+    if (current && current.terminal_id !== newTerminalId && !currentTerminalIsStale) {
       await metaRpc("/Disconnect", {}, current.terminal_id).catch(() => null);
     }
 
