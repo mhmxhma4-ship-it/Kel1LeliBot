@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
   const atrInput = Number(body?.atr);
   const volume = Number(body?.volume);
   const smartTarget = body?.smartTarget === true;
-  const manualTargetRR = Number(body?.manualTargetRR ?? 3);
+  const manualTargetProfitUsd = Number(body?.manualTargetProfitUsd ?? 0.05);
   const marketContext = body?.marketContext && typeof body.marketContext === "object" ? body.marketContext : {};
   const reentryValue = body?.reentryAfterTicket;
   const reentryAfterTicket = reentryValue == null ? null : Number(reentryValue);
@@ -164,8 +164,8 @@ export async function POST(request: NextRequest) {
   if (!Number.isFinite(volume) || volume < 0.01 || volume > 100) {
     return fail("Lot Size duhet te jete nga 0.01 deri ne 100.");
   }
-  if (!smartTarget && (!Number.isFinite(manualTargetRR) || manualTargetRR < 0.5 || manualTargetRR > 5)) {
-    return fail("Manual Target duhet te jete nga 0.5R deri ne 5R.");
+  if (!smartTarget && (!Number.isFinite(manualTargetProfitUsd) || manualTargetProfitUsd <= 0 || manualTargetProfitUsd > 1000000)) {
+    return fail("Manual Trade Target duhet te jete me i madh se zero.");
   }
 
   try {
@@ -351,8 +351,12 @@ export async function POST(request: NextRequest) {
     const riskDistance = Math.max(atrInput * 1.5, minDistance + point);
     const entryPrice = signal === "BUY" ? ask : bid;
     const direction = signal === "BUY" ? 1 : -1;
-    // Smart Target adapts TP to signal confidence, momentum and relative tick volume.
-    // Manual mode uses the user's fixed risk/reward multiple.
+    // Smart Target adapts to confidence, momentum and relative tick volume.
+    // Manual mode converts the selected cash target into an XAUUSD price distance.
+    const contractSize = getContractSize(symbolInfo);
+    if (contractSize === null) {
+      return fail("SAFE MODE: mungon Contract Size nga specifikimet MT5; TP nuk mund te llogaritet.", 409);
+    }
     const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
     const momentumScore = Number(marketContext.momentumScore);
     const relativeVolume = Number(marketContext.relativeVolume);
@@ -365,11 +369,17 @@ export async function POST(request: NextRequest) {
       volumeQuality * 0.2,
       0, 100
     );
-    const rewardMultiple = smartTarget
-      ? roundToDigits(1.2 + clamp((signalQuality - 50) / 50, 0, 1) * 1.8, 2)
-      : manualTargetRR;
+    const rewardMultiple = roundToDigits(1.2 + clamp((signalQuality - 50) / 50, 0, 1) * 1.8, 2);
+    const targetDistance = smartTarget
+      ? Math.max(riskDistance * rewardMultiple, liveSpread * 2.5, minDistance + point)
+      : manualTargetProfitUsd / (contractSize * volume);
+    if (!Number.isFinite(targetDistance) || targetDistance <= 0 ||
+        (!smartTarget && targetDistance <= liveSpread + minDistance)) {
+      return fail("Manual Target eshte shume i vogel krahasuar me spread-in dhe distancen minimale te brokerit. Rrite objektivin ose perdor Smart Target.", 409);
+    }
     const stopLoss = roundToDigits(entryPrice - direction * riskDistance, digits);
-    const takeProfit = roundToDigits(entryPrice + direction * riskDistance * rewardMultiple, digits);
+    const takeProfit = roundToDigits(entryPrice + direction * targetDistance, digits);
+    const estimatedGrossTargetUsd = targetDistance * contractSize * volume;
 
     if (signal === "BUY" && !(stopLoss < bid - minDistance && takeProfit > ask + minDistance)) {
       return fail("BUY u bllokua: SL/TP nuk kalojne distancen minimale te brokerit.", 409);
@@ -380,7 +390,6 @@ export async function POST(request: NextRequest) {
 
     // SAFE MODE: size risk from the broker's live contract specification.
     // Fail closed if contract size/equity is missing; never guess tick-value units.
-    const contractSize = getContractSize(symbolInfo);
     const protection = getCapitalProtectionLimits(snapshot.account.equity);
     const riskBudget = protection.riskBudgetUsd;
     const rawEstimatedRisk = contractSize === null ? null : estimateStopLossRiskUsd({
@@ -451,14 +460,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       placed: true,
-      message: `${signal} XAUUSD u hap ne llogarine MT5 me ${volume} lot. ${smartTarget ? "Smart Target" : "Manual Target"}: TP ${rewardMultiple}R. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
+      message: `${signal} XAUUSD u hap ne llogarine MT5 me ${volume} lot. ${smartTarget ? `Smart Target ~${money(estimatedGrossTargetUsd)}` : `Manual TP ${money(manualTargetProfitUsd)}`}. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
       ticket: result?.order ?? null,
       deal: result?.deal ?? null,
       volume: Number(result?.volume ?? volume),
       price: Number(result?.price ?? 0),
       stopLoss,
       takeProfit,
-      rewardMultiple,
+      rewardMultiple: smartTarget ? rewardMultiple : null,
+      estimatedGrossTargetUsd: roundToDigits(estimatedGrossTargetUsd, 2),
       targetMode: smartTarget ? "SMART" : "MANUAL",
       signal,
       latestCandleAt,
