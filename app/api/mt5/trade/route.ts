@@ -164,6 +164,9 @@ export async function POST(request: NextRequest) {
   if (!Number.isFinite(volume) || volume < 0.01 || volume > 100) {
     return fail("Lot Size duhet te jete nga 0.01 deri ne 100.");
   }
+  if (!smartTarget && (!Number.isFinite(manualTargetRR) || manualTargetRR < 0.5 || manualTargetRR > 5)) {
+    return fail("Manual Target duhet te jete nga 0.5R deri ne 5R.");
+  }
 
   try {
     const connection = await getMT5Connection(accessId);
@@ -348,9 +351,23 @@ export async function POST(request: NextRequest) {
     const riskDistance = Math.max(atrInput * 1.5, minDistance + point);
     const entryPrice = signal === "BUY" ? ask : bid;
     const direction = signal === "BUY" ? 1 : -1;
-    // Dynamic target: weaker setups take a nearer objective; only very strong
-    // momentum setups are allowed to aim for an extended target.
-    const rewardMultiple = 3;
+    // Smart Target adapts TP to signal confidence, momentum and relative tick volume.
+    // Manual mode uses the user's fixed risk/reward multiple.
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+    const momentumScore = Number(marketContext.momentumScore);
+    const relativeVolume = Number(marketContext.relativeVolume);
+    const volumeQuality = Number.isFinite(relativeVolume)
+      ? clamp((relativeVolume / 1.5) * 100, 0, 100)
+      : 50;
+    const signalQuality = clamp(
+      confidence * 0.5 +
+      (Number.isFinite(momentumScore) ? clamp(momentumScore, 0, 100) : confidence) * 0.3 +
+      volumeQuality * 0.2,
+      0, 100
+    );
+    const rewardMultiple = smartTarget
+      ? roundToDigits(1.2 + clamp((signalQuality - 50) / 50, 0, 1) * 1.8, 2)
+      : manualTargetRR;
     const stopLoss = roundToDigits(entryPrice - direction * riskDistance, digits);
     const takeProfit = roundToDigits(entryPrice + direction * riskDistance * rewardMultiple, digits);
 
@@ -441,6 +458,8 @@ export async function POST(request: NextRequest) {
       price: Number(result?.price ?? 0),
       stopLoss,
       takeProfit,
+      rewardMultiple,
+      targetMode: smartTarget ? "SMART" : "MANUAL",
       signal,
       latestCandleAt,
     });
