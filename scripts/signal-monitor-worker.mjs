@@ -47,7 +47,7 @@ async function runAccount(settings) {
   if (settings.auto_close) {
     monitor = await api("/api/mt5/monitor", id, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled: true, targetProfit: Number(settings.target_profit), mode: settings.close_mode })
+      body: JSON.stringify({ enabled: true, targetProfit: Number(settings.target_profit), mode: settings.close_mode, smartTarget: settings.smart_target === true })
     });
   }
 
