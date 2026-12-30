@@ -118,6 +118,9 @@ export async function POST(request: NextRequest) {
   const confidence = Number(body?.confidence);
   const atrInput = Number(body?.atr);
   const volume = Number(body?.volume);
+  const smartTarget = body?.smartTarget === true;
+  const manualTargetRR = Number(body?.manualTargetRR ?? 3);
+  const marketContext = body?.marketContext && typeof body.marketContext === "object" ? body.marketContext : {};
   const reentryValue = body?.reentryAfterTicket;
   const reentryAfterTicket = reentryValue == null ? null : Number(reentryValue);
   if (reentryAfterTicket !== null && (!Number.isSafeInteger(reentryAfterTicket) || reentryAfterTicket <= 0)) {
@@ -431,7 +434,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       placed: true,
-      message: `${signal} XAUUSD u hap ne llogarine MT5 me ${volume} lot. TP ${rewardMultiple}R (risk/reward 1:3). Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
+      message: `${signal} XAUUSD u hap ne llogarine MT5 me ${volume} lot. ${smartTarget ? "Smart Target" : "Manual Target"}: TP ${rewardMultiple}R. Ticket: ${result?.order ?? result?.deal ?? "—"}.`,
       ticket: result?.order ?? null,
       deal: result?.deal ?? null,
       volume: Number(result?.volume ?? volume),
