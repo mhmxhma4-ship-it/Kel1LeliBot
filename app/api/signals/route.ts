@@ -36,11 +36,11 @@ function getSessionAccessId(request: NextRequest): string | null {
   const token = request.cookies.get(COOKIE_NAME)?.value;
   const secret = process.env.ACCESS_ADMIN_SECRET;
 
-  if (!token || !secret) return false;
+  if (!token || !secret) return null;
 
   try {
     const [payload, signature] = token.split(".");
-    if (!payload || !signature) return false;
+    if (!payload || !signature) return null;
 
     const expected = createHmac("sha256", secret)
       .update(payload)
@@ -53,7 +53,7 @@ function getSessionAccessId(request: NextRequest): string | null {
       actualBuffer.length !== expectedBuffer.length ||
       !timingSafeEqual(actualBuffer, expectedBuffer)
     ) {
-      return false;
+      return null;
     }
 
     const session = JSON.parse(
