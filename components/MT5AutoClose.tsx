@@ -167,7 +167,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       const response = await fetch("/api/mt5/monitor", {
         method: "POST", cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: autoClose, targetProfit: Number(target), mode }),
+        body: JSON.stringify({ enabled: autoClose, targetProfit: Number(target), mode, smartTarget }),
       });
       const data = await response.json() as MonitorResponse;
       if (!response.ok || !data.success) throw new Error(data.error || `HTTP ${response.status}`);
@@ -196,7 +196,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
       busyRef.current = false;
       setBusy(false);
     }
-  }, [target, mode, signal?.latestCandleAt]);
+  }, [target, mode, smartTarget, signal?.latestCandleAt]);
 
   const executeCurrentSignal = useCallback(async () => {
     const direction = String(signal?.signal ?? "").toUpperCase();
@@ -531,7 +531,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
         <label style={{ display: "flex", alignItems: "center", gap: 9, color: "#d6dbe5", fontSize: 11, fontWeight: 800, padding: 10, border: "1px solid rgba(57,255,136,.22)", borderRadius: 10 }}>
           <input type="checkbox" checked={smartTarget} onChange={(e) => { setSmartTarget(e.target.checked); setSettingsSaved(false); }} disabled={autoTrading} />
           SMART TARGET PROFIT
-          <span style={{ color: "#8e9aab", fontSize: 10, fontWeight: 500 }}>Auto TP sipas forces se sinjalit</span>
+          <span style={{ color: "#8e9aab", fontSize: 10, fontWeight: 500 }}>Auto TP sipas forces se sinjalit; Auto Close perdor kete TP</span>
         </label>
         <label style={{ color: "#d6dbe5", fontSize: 11, fontWeight: 800 }}>
           LOT SIZE
@@ -607,7 +607,7 @@ export default function MT5AutoClose({ signal }: { signal?: SignalInput | null }
           </div>
         )}
         <div style={{ marginTop: 10, color: "#8e9aab", fontSize: 10 }}>
-          Auto Close monitoron dhe mund te mbylle pozicionet BOT dhe MANUAL. Ne 'Per position' objektivi zbatohet per secilin pozicion; ne 'All positions together' llogaritet fitimi i kombinuar.
+          Auto Close monitoron pozicionet BOT dhe MANUAL. Smart Target ON: perdor TP-ne reale te cdo pozicioni dhe lotin e tij; pozicionet pa TP nuk mbyllen nga Smart Target. Smart Target OFF: perdor PROFIT TARGET (USD). Ne total, mbyllja behet vetem kur te gjitha pozicionet e menaxhuara kane target Smart te vlefshem.
         </div>
       </div>
       <p style={{ margin: "14px 0 0", color: "#8e9aab", fontSize: 10, lineHeight: 1.6 }}>
