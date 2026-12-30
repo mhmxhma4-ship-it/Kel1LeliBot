@@ -75,7 +75,7 @@ function getSessionAccessId(request: NextRequest): string | null {
   }
 }
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\\/+$/, "");
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const SIGNAL_HISTORY_FIELDS = "id,direction,entry_price,take_profit,stop_loss,confidence,signal_time,status,resolved_at,outcome_price";
 
